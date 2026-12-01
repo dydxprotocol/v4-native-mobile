@@ -177,7 +177,7 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                 let size = parser.asNumber(transfer.usdcSize ?? transferInput?.size?.usdcSize)?.doubleValue
                 let params = ["AMOUNT_ELEMENT": dydxFormatter.shared.dollar(number: size) ?? ""]
                 viewModel?.title = DataLocalizer.localize(path: "APP.V4_DEPOSIT.IN_PROGRESS_TITLE")
-                viewModel?.text = DataLocalizer.localize(path: "APP.V4_DEPOSIT.IN_PROGRESS_TEXT", params: params) + " " + status.statusText
+                viewModel?.text = DataLocalizer.localize(path: "APP.V4_DEPOSIT.IN_PROGRESS_TEXT", params: params)
 
                 if status.routeStatuses?.first?.status == "success" {
                     step1.status = .completed
@@ -240,7 +240,7 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                 let size = parser.asNumber(transfer.usdcSize ?? transferInput?.size?.usdcSize)?.doubleValue
                 let params = ["AMOUNT_ELEMENT": dydxFormatter.shared.dollar(number: size) ?? ""]
                 viewModel?.title = DataLocalizer.localize(path: "APP.V4_WITHDRAWAL.IN_PROGRESS_TITLE")
-                viewModel?.text = DataLocalizer.localize(path: "APP.V4_WITHDRAWAL.IN_PROGRESS_TEXT", params: params) + " " + status.statusText
+                viewModel?.text = DataLocalizer.localize(path: "APP.V4_WITHDRAWAL.IN_PROGRESS_TEXT", params: params)
 
                 if status.fromChainStatus?.transactionId != nil {
                     step1.status = .completed
@@ -353,15 +353,5 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                                message: error,
                                type: .error,
                                error: nil, time: nil)
-    }
-}
-
-private extension Abacus.TransferStatus {
-    var statusText: String {
-        #if DEBUG
-            return DataLocalizer.localize(path: "APP.GENERAL.STATUS") + ": \(String(describing: status))"
-        #else
-            return ""
-        #endif
     }
 }

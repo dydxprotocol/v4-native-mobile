@@ -124,7 +124,7 @@ private class dydxPortfolioViewPresenter: HostedViewPresenter<dydxPortfolioViewM
     override func start() {
         super.start()
 
-        dydxMarketsBannerViewModel.usdcMigrationPublisher
+        dydxMarketsBannerViewModel.pendingInjectiveDepositPublisher
             .sink { [weak self] banner in
                 self?.viewModel?.banner = banner
             }

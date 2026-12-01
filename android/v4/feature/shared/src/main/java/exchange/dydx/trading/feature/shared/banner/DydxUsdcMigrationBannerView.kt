@@ -49,13 +49,12 @@ fun Preview_DydxUsdcMigrationBannerView() {
 
 @Preview
 @Composable
-fun Preview_DydxUsdcMigrationBannerView_PendingDeposit() {
+fun Preview_DydxUsdcMigrationBannerView_LargeAmount() {
     DydxThemedPreviewSurface {
         DydxUsdcMigrationBannerView.Content(
             Modifier,
-            DydxUsdcMigrationBannerView.ViewState(
+            DydxUsdcMigrationBannerView.ViewState.preview.copy(
                 text = "123,456,789.12 USDC is waiting on Injective. Send it to dYdX to start trading.",
-                linkText = "Complete deposit",
             ),
         )
     }
@@ -69,8 +68,8 @@ object DydxUsdcMigrationBannerView : DydxComponent {
     ) {
         companion object {
             val preview = ViewState(
-                text = "Upcoming USDC migration from Noble to Injective.",
-                linkText = "Learn more",
+                text = "1,250.00 USDC is waiting on Injective. Send it to dYdX to start trading.",
+                linkText = "Complete deposit",
             )
         }
     }

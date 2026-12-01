@@ -40,6 +40,8 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
     private let transferType: TransferType
     private let onboardingAnalytics = OnboardingAnalytics()
     private let transferAnalytics = TransferAnalytics()
+    // Static so the hash is still recorded after the wallet sheet stops this presenter or the user closes the Deposit screen
+    private static var depositSubmission: AnyCancellable?
 
     init(transferType: TransferType) {
         self.transferType = transferType
@@ -160,7 +162,7 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
     }
 
     private func deposit(selectedRoute: TransferRouteSelection?) {
-        Publishers.Zip(AbacusStateManager.shared.state.transferInput,
+        Self.depositSubmission = Publishers.Zip(AbacusStateManager.shared.state.transferInput,
                        AbacusStateManager.shared.state.currentWallet.compactMap { $0 })
             .prefix(1)
             .flatMapLatest { [weak self] input, wallet in
@@ -197,11 +199,12 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
                                                                                            txHash: hash,
                                                                                            isInstantDeposit: selectedRoute == .instant))
 
-                        self?.addTransferHash(hash: hash,
-                                              fromChainName: transferInput.chainName ?? transferInput.networkName,
-                                              toChainName: AbacusStateManager.shared.environment?.chainName,
-                                              transferInput: transferInput,
-                                              requestPayload: selectedRoute == .instant ? transferInput.goFastRequestPayload : transferInput.requestPayload)
+                        Self.addTransferHash(hash: hash,
+                                             transferType: .deposit,
+                                             fromChainName: transferInput.chainName ?? transferInput.networkName,
+                                             toChainName: AbacusStateManager.shared.environment?.chainName,
+                                             transferInput: transferInput,
+                                             requestPayload: selectedRoute == .instant ? transferInput.goFastRequestPayload : transferInput.requestPayload)
                         self?.showTransferStatus(hash: hash, transferInput: transferInput, isInstant: selectedRoute == .instant)
                         self?.resetInputFields()
                         TransferTokenDetails.shared?.refresh()
@@ -218,7 +221,6 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
                     break
                 }
             }
-            .store(in: &subscriptions)
     }
 
     // screen the specified addresses for sanctions
@@ -407,11 +409,12 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
                                                                                                     isInstantWithdraw: false))
                 }
                 let fullHash = "0x" + hash
-                addTransferHash(hash: fullHash,
-                                fromChainName: AbacusStateManager.shared.environment?.chainName,
-                                toChainName: transferInput.chainName ?? transferInput.networkName,
-                                transferInput: transferInput,
-                                requestPayload: transferInput.requestPayload)
+                Self.addTransferHash(hash: fullHash,
+                                     transferType: transferType,
+                                     fromChainName: AbacusStateManager.shared.environment?.chainName,
+                                     toChainName: transferInput.chainName ?? transferInput.networkName,
+                                     transferInput: transferInput,
+                                     requestPayload: transferInput.requestPayload)
                 showTransferStatus(hash: fullHash, transferInput: transferInput, isInstant: false)
                 resetInputFields()
                 TransferTokenDetails.shared?.refresh()
@@ -486,11 +489,13 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
         }
     }
 
-    private func addTransferHash(hash: String,
-                                 fromChainName: String?,
-                                 toChainName: String?,
-                                 transferInput: TransferInput,
-                                 requestPayload: TransferInputRequestPayload?) {
+    private static func addTransferHash(hash: String,
+                                        transferType: TransferType,
+                                        fromChainName: String?,
+                                        toChainName: String?,
+                                        transferInput: TransferInput,
+                                        requestPayload: TransferInputRequestPayload?) {
+        let parser = Parser.standard
         let transfer = dydxTransferInstance(transferType: transferType.transferInstanceType,
                                             transactionHash: hash,
                                             fromChainId: requestPayload?.fromChainId,

@@ -33,6 +33,11 @@ public final class dydxTransferStateManager: SingletonProtocol {
         }
     }
 
+    public func removeDeposits() {
+        state?.transfers.removeAll { $0.transferType == .deposit }
+        dydxClientState.store(state: state, storeKey: Self.storeKey)
+    }
+
     public func clear() {
         state?.transfers = []
         dydxClientState.store(state: state, storeKey: Self.storeKey)

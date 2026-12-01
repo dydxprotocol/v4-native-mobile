@@ -135,7 +135,7 @@ enum class QueryType(val rawValue: String) {
     GetStakingRewards("getStakingRewards"),
     GetCurrentUnstaking("getCurrentUnstaking"),
     RewardsParams("getRewardsParams"),
-    GetNobleBalance("getNobleBalance"),
+    GetInjectivePublicKey("getInjectivePublicKey"),
     GetWithdrawalAndTransferGatingStatus("getWithdrawalAndTransferGatingStatus"),
     GetWithdrawalCapacityByDenom("getWithdrawalCapacityByDenom");
 
@@ -155,10 +155,7 @@ enum class TransactionType(val rawValue: String) {
     Faucet("faucet"),
     simulateWithdraw("simulateWithdraw"),
     simulateTransferNativeToken("simulateTransferNativeToken"),
-    SendNobleIBC("sendNobleIBC"),
-    WithdrawToNobleIBC("withdrawToNobleIBC"),
-    CctpWithdraw("cctpWithdraw"),
-    CctpMultiMsgWithdraw("cctpMultiMsgWithdraw"),
+    SignInjectiveDirect("signInjectiveDirect"),
     SignCompliancePayload("signCompliancePayload"),
     SetSelectedGasDenom("setSelectedGasDenom"),
     SignPushNotificationTokenRegistrationPayload("signPushNotificationTokenRegistrationPayload"),

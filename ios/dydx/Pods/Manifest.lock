@@ -1,5 +1,5 @@
 PODS:
-  - Abacus (1.14.14)
+  - Abacus (1.14.17)
   - AmplitudeCore (1.2.4)
   - AmplitudeSwift (1.15.3):
     - AmplitudeCore (< 2.0.0, >= 1.2.4)
@@ -2302,7 +2302,7 @@ CHECKOUT OPTIONS:
     :git: https://github.com/dydxprotocol/Charts.git
 
 SPEC CHECKSUMS:
-  Abacus: 55b457f9a5f2fd1851fe7ae0b565d92cc0bd9cc3
+  Abacus: 02eaef5b6de33bc9304dbdb3d6eb6646d1d8a881
   AmplitudeCore: 25385873104770c5245ed5780acd3eb1b3ae74b7
   AmplitudeSwift: 8fe34c0cafde3474cfb4b3af0d47275f76c74a55
   AnalyticsConnector: 3def11199b4ddcad7202c778bde982ec5da0ebb3

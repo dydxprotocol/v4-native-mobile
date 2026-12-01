@@ -44,7 +44,6 @@ import exchange.dydx.dydxstatemanager.clientState.depositaddresses.DydxDepositAd
 import exchange.dydx.dydxstatemanager.clientState.transfers.DydxTransferStateManagerProtocol
 import exchange.dydx.dydxstatemanager.clientState.wallets.DydxWalletInstance
 import exchange.dydx.dydxstatemanager.clientState.wallets.DydxWalletStateManagerProtocol
-import exchange.dydx.dydxstatemanager.protocolImplementations.InjectiveSigner
 import exchange.dydx.dydxstatemanager.protocolImplementations.LanguageKey
 import exchange.dydx.dydxstatemanager.protocolImplementations.UIImplementationsExtensions
 import exchange.dydx.trading.common.AppConfig
@@ -68,6 +67,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okio.`-DeprecatedOkio`.source
 import javax.inject.Inject
 import javax.inject.Qualifier
@@ -179,7 +180,6 @@ class AbacusStateManager @Inject constructor(
     private val transferStateManager: DydxTransferStateManagerProtocol,
     private val depositAddressesStateManager: DydxDepositAddressesStateManagerProtocol,
     private val cosmosClient: CosmosV4ClientProtocol,
-    private val injectiveSigner: InjectiveSigner,
     private val preferencesStore: SharedPreferencesStore,
     @LanguageKey private val preferenceKey: String,
     @EnvKey private val envKey: String,
@@ -347,7 +347,7 @@ class AbacusStateManager @Inject constructor(
                                 userEmail = userEmail,
                             )
                         walletStateManager.setCurrentWallet(wallet)
-                        asyncStateManager.injectiveAddress = injectiveSigner.connect(dydxMnemonic)
+                        asyncStateManager.injectiveAddress = (resultMap["injectiveAddress"] as? JsonPrimitive)?.contentOrNull
                         asyncStateManager.setAddresses(
                             source = ethereumAddress,
                             account = cosmosAddress,
@@ -376,7 +376,6 @@ class AbacusStateManager @Inject constructor(
         transferStateManager.clear()
         depositAddressesStateManager.reset()
 
-        injectiveSigner.disconnect()
         asyncStateManager.injectiveAddress = null
         asyncStateManager.setAddresses(
             source = null,

@@ -16,8 +16,8 @@ public class dydxMarketsBannerViewModel: PlatformViewModel {
     public var navigationAction: (() -> Void)
 
     static var previewValue: dydxMarketsBannerViewModel = {
-        let vm = dydxMarketsBannerViewModel(text: "Upcoming USDC migration from Noble to Injective.",
-                                            linkText: "Learn more",
+        let vm = dydxMarketsBannerViewModel(text: "1,250.00 USDC is waiting on Injective. Send it to dYdX to start trading.",
+                                            linkText: "Complete deposit",
                                             navigationAction: {})
         return vm
     }()

@@ -80,11 +80,33 @@ fun Preview_DydxInjectiveDepositView_Failed() {
 
 @Preview
 @Composable
+fun Preview_DydxInjectiveDepositView_Depositing() {
+    DydxThemedPreviewSurface {
+        DydxInjectiveDepositView.Content(
+            Modifier,
+            DydxInjectiveDepositView.ViewState.preview.copy(status = DydxInjectiveDepositView.Status.Depositing),
+        )
+    }
+}
+
+@Preview
+@Composable
 fun Preview_DydxInjectiveDepositView_Sent() {
     DydxThemedPreviewSurface {
         DydxInjectiveDepositView.Content(
             Modifier,
             DydxInjectiveDepositView.ViewState.preview.copy(status = DydxInjectiveDepositView.Status.Sent),
+        )
+    }
+}
+
+@Preview
+@Composable
+fun Preview_DydxInjectiveDepositView_Delayed() {
+    DydxThemedPreviewSurface {
+        DydxInjectiveDepositView.Content(
+            Modifier,
+            DydxInjectiveDepositView.ViewState.preview.copy(status = DydxInjectiveDepositView.Status.Delayed),
         )
     }
 }
@@ -101,7 +123,7 @@ fun Preview_DydxInjectiveDepositView_Empty() {
 }
 
 object DydxInjectiveDepositView : DydxComponent {
-    enum class Status { Empty, Ready, Sending, Failed, Sent }
+    enum class Status { Empty, Ready, Sending, Failed, Depositing, Sent, Delayed }
 
     data class ViewState(
         val status: Status,
@@ -133,21 +155,30 @@ object DydxInjectiveDepositView : DydxComponent {
             return
         }
 
-        val title = if (state.status == Status.Sent) "USDC sent to dYdX" else "Complete your deposit"
+        val title = when (state.status) {
+            Status.Empty, Status.Ready, Status.Sending, Status.Failed -> "Complete your deposit"
+            Status.Depositing -> "Deposit to trading account"
+            Status.Sent -> "Deposit complete"
+            Status.Delayed -> "USDC sent to dYdX"
+        }
         val body = when (state.status) {
             Status.Empty -> "No USDC is waiting on Injective."
             Status.Ready, Status.Sending, Status.Failed ->
                 "${state.amount ?: "--"} USDC is waiting on Injective. Send it to dYdX to start trading."
-            Status.Sent -> "It will reach your trading account in a few moments."
+            Status.Depositing -> "Your USDC is on its way to your trading account. This usually takes less than a minute. You can close this screen."
+            Status.Sent -> "Your deposit is complete."
+            Status.Delayed -> "Your funds are on dYdX and will be added to your trading account shortly."
         }
         val buttonText = when (state.status) {
             Status.Ready -> "Send USDC to dYdX"
             Status.Sending -> "Sending…"
+            Status.Depositing -> "Close"
             Status.Failed -> "Try again"
-            Status.Empty, Status.Sent -> "Done"
+            Status.Empty, Status.Sent, Status.Delayed -> "Done"
         }
         val isSendAction = state.status == Status.Ready || state.status == Status.Failed
         val isFailed = state.status == Status.Failed
+        val isSending = state.status == Status.Sending
 
         Column(
             modifier = modifier
@@ -214,7 +245,7 @@ object DydxInjectiveDepositView : DydxComponent {
                 PlatformButton(
                     modifier = Modifier.fillMaxWidth(),
                     text = buttonText,
-                    state = if (state.status == Status.Sending) PlatformButtonState.Disabled else PlatformButtonState.Primary,
+                    state = if (isSending) PlatformButtonState.Disabled else PlatformButtonState.Primary,
                 ) {
                     if (isSendAction) state.sendAction() else state.closeAction()
                 }

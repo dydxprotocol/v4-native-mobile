@@ -29,6 +29,12 @@ private class dydxInjectiveDepositViewController: HostingViewController<Platform
 }
 
 private class dydxInjectiveDepositViewPresenter: HostedViewPresenter<dydxInjectiveDepositViewModel> {
+    private static let subaccountDepositTimeoutSeconds = 120
+
+    private var depositIds = Set<String>()
+    // Kept out of `subscriptions`, which stop() cancels, so the wait survives a stop/start mid-deposit
+    private var subaccountDepositWait: AnyCancellable?
+
     override init() {
         super.init()
 
@@ -48,22 +54,31 @@ private class dydxInjectiveDepositViewPresenter: HostedViewPresenter<dydxInjecti
             .map { $0?.injectiveBalances?.usdc ?? 0 }
             .removeDuplicates()
             .sink { [weak self] usdc in
-                guard let viewModel = self?.viewModel, viewModel.state != .sending, viewModel.state != .sent else { return }
+                guard let viewModel = self?.viewModel, [.empty, .ready, .failed].contains(viewModel.state) else { return }
                 viewModel.amount = dydxFormatter.shared.raw(number: NSNumber(value: usdc), digits: 2)
                 if viewModel.state != .failed {
                     viewModel.state = usdc > 0 ? .ready : .empty
                 }
             }
             .store(in: &subscriptions)
+
+        AbacusStateManager.shared.state.transfers
+            .map(Self.depositIds)
+            .sink { [weak self] in self?.depositIds = $0 }
+            .store(in: &subscriptions)
     }
 
     private func send() {
         viewModel?.state = .sending
         viewModel?.errorMessage = nil
+        let existingDepositIds = depositIds
         AbacusStateManager.shared.commitInjectiveDeposit { [weak self] success, error, _ in
             if success {
-                self?.viewModel?.state = .sent
+                // The wallet deposits that funded Injective have arrived, so stop showing them as in progress
+                AbacusStateManager.shared.removeDepositTransferInstances()
+                self?.viewModel?.state = .depositing
                 HapticFeedback.shared?.notify(type: .success)
+                self?.awaitSubaccountDeposit(existingDepositIds: existingDepositIds)
             } else {
                 // TODO(localization): show error?.localizedMessage once the gas sponsorship error keys exist
                 self?.viewModel?.errorMessage = error?.message ?? "Something went wrong. Please try again."
@@ -71,5 +86,23 @@ private class dydxInjectiveDepositViewPresenter: HostedViewPresenter<dydxInjecti
                 HapticFeedback.shared?.notify(type: .error)
             }
         }
+    }
+
+    // The IBC transfer only lands USDC in the dYdX wallet; dydxTransferSubaccountWorker then moves it into the subaccount
+    private func awaitSubaccountDeposit(existingDepositIds: Set<String>) {
+        subaccountDepositWait = AbacusStateManager.shared.state.transfers
+            .map(Self.depositIds)
+            .first { !$0.isSubset(of: existingDepositIds) }
+            .map { _ in dydxInjectiveDepositViewModel.State.sent }
+            .timeout(.seconds(Self.subaccountDepositTimeoutSeconds), scheduler: DispatchQueue.main)
+            .replaceEmpty(with: .delayed)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                self?.viewModel?.state = state
+            }
+    }
+
+    private static func depositIds(_ transfers: [SubaccountTransfer]) -> Set<String> {
+        Set(transfers.filter { $0.type == .deposit }.map(\.id))
     }
 }

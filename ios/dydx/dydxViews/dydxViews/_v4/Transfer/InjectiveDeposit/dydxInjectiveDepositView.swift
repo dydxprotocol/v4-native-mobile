@@ -13,7 +13,9 @@ public class dydxInjectiveDepositViewModel: PlatformViewModel {
         case ready
         case sending
         case failed
+        case depositing
         case sent
+        case delayed
     }
 
     @Published public var state: State = .empty
@@ -44,8 +46,17 @@ private struct dydxInjectiveDepositView: View {
     @ObservedObject var viewModel: dydxInjectiveDepositViewModel
 
     // TODO(localization): move the copy in this view to v4-localization keys
+    private var isSending: Bool {
+        viewModel.state == .sending
+    }
+
     private var titleText: String {
-        viewModel.state == .sent ? "USDC sent to dYdX" : "Complete your deposit"
+        switch viewModel.state {
+        case .empty, .ready, .sending, .failed: return "Complete your deposit"
+        case .depositing: return "Deposit to trading account"
+        case .sent: return "Deposit complete"
+        case .delayed: return "USDC sent to dYdX"
+        }
     }
 
     private var bodyText: String {
@@ -54,8 +65,12 @@ private struct dydxInjectiveDepositView: View {
             return "No USDC is waiting on Injective."
         case .ready, .sending, .failed:
             return "\(viewModel.amount ?? "--") USDC is waiting on Injective. Send it to dYdX to start trading."
+        case .depositing:
+            return "Your USDC is on its way to your trading account. This usually takes less than a minute. You can close this screen."
         case .sent:
-            return "It will reach your trading account in a few moments."
+            return "Your deposit is complete."
+        case .delayed:
+            return "Your funds are on dYdX and will be added to your trading account shortly."
         }
     }
 
@@ -63,8 +78,9 @@ private struct dydxInjectiveDepositView: View {
         switch viewModel.state {
         case .ready: return "Send USDC to dYdX"
         case .sending: return "Sending…"
+        case .depositing: return "Close"
         case .failed: return "Try again"
-        case .empty, .sent: return "Done"
+        case .empty, .sent, .delayed: return "Done"
         }
     }
 
@@ -85,11 +101,20 @@ private struct dydxInjectiveDepositView: View {
         let isSendAction = viewModel.state == .ready || viewModel.state == .failed
         let content = Text(buttonText)
             .themeFont(fontType: .base, fontSize: .medium)
-            .themeColor(foreground: viewModel.state == .sending ? .textTertiary : .textPrimary)
+            .themeColor(foreground: isSending ? .textTertiary : .textPrimary)
         return PlatformButtonViewModel(content: content.wrappedViewModel,
                                        type: .defaultType(),
-                                       state: viewModel.state == .sending ? .disabled : .primary,
+                                       state: isSending ? .disabled : .primary,
                                        action: { (isSendAction ? viewModel.sendAction : viewModel.doneAction)?() })
+            .createView()
+    }
+
+    private var closeButton: some View {
+        PlatformButtonViewModel(content: PlatformIconViewModel(type: .asset(name: "icon_cancel", bundle: Bundle.dydxView),
+                                                               clip: .circle(background: .layer3, spacing: 24, borderColor: .layer6),
+                                                               size: CGSize(width: 42, height: 42)),
+                                type: .iconType,
+                                action: { viewModel.doneAction?() })
             .createView()
     }
 
@@ -117,6 +142,10 @@ private struct dydxInjectiveDepositView: View {
         .padding(.horizontal, 24)
         .padding(.top, 48)
         .padding(.bottom, max((viewModel.safeAreaInsets?.bottom ?? 0), 24))
+        .overlay(alignment: .topTrailing) {
+            closeButton
+                .padding([.top, .trailing], 16)
+        }
         .themeColor(background: .layer4)
         .makeSheet(sheetStyle: .fitSize)
         .ignoresSafeArea(edges: [.bottom])
@@ -143,8 +172,16 @@ private struct dydxInjectiveDepositView: View {
     ).createView()
 }
 
+#Preview("Depositing") {
+    dydxInjectiveDepositViewModel(state: .depositing, amount: "1,250.00").createView()
+}
+
 #Preview("Sent") {
     dydxInjectiveDepositViewModel(state: .sent, amount: "1,250.00").createView()
+}
+
+#Preview("Delayed") {
+    dydxInjectiveDepositViewModel(state: .delayed, amount: "1,250.00").createView()
 }
 
 #Preview("Empty") {
