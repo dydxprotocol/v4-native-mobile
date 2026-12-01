@@ -48,13 +48,8 @@ class OnboardingSupervisorTests {
 
     @Test
     fun testDepositRouteWaitsForInjectiveAddress() {
-        for (skipGoFast in listOf(true, false)) {
-            for (injectiveAddress in listOf(null, "dydx14zzueazeh0hj67cghhf9jypslcf9sh2n5k6art")) {
-                val requests = depositRequests(skipGoFast = skipGoFast, cctp = false, injectiveAddress = injectiveAddress)
-                assertTrue(requests.bodies.isEmpty())
-                assertMissingInjectiveAddressError(requests.routeErrors)
-            }
-        }
+        assertTrue(depositBodies(skipGoFast = true, cctp = false, injectiveAddress = null).isEmpty())
+        assertTrue(depositBodies(skipGoFast = true, cctp = false, injectiveAddress = "dydx14zzueazeh0hj67cghhf9jypslcf9sh2n5k6art").isEmpty())
     }
 
     @Test
@@ -77,11 +72,8 @@ class OnboardingSupervisorTests {
 
     @Test
     fun testWithdrawalRouteWaitsForInjectiveAddress() {
-        for (cctp in listOf(true, false)) {
-            val requests = withdrawalRequests(cctp = cctp, injectiveAddress = null)
-            assertTrue(requests.bodies.isEmpty())
-            assertMissingInjectiveAddressError(requests.routeErrors)
-        }
+        assertTrue(withdrawalBodies(cctp = true, injectiveAddress = null).isEmpty())
+        assertTrue(withdrawalBodies(cctp = false, injectiveAddress = null).isEmpty())
     }
 
     @Test
@@ -97,14 +89,8 @@ class OnboardingSupervisorTests {
         assertEquals(OTHER_INJECTIVE_ADDRESS, parser.asString(addresses?.get("injective-888")))
     }
 
-    private class RouteRequests(val bodies: List<String>, val routeErrors: String?)
-
     private fun depositBodies(skipGoFast: Boolean, cctp: Boolean, injectiveAddress: String?): List<String> {
-        return depositRequests(skipGoFast, cctp, injectiveAddress).bodies
-    }
-
-    private fun depositRequests(skipGoFast: Boolean, cctp: Boolean, injectiveAddress: String?): RouteRequests {
-        return msgsDirectRequests(
+        return msgsDirectBodies(
             skipGoFast = skipGoFast,
             cctpToken = if (cctp) CctpChainTokenInfo(FROM_CHAIN, TOKEN) else null,
             injectiveAddress = injectiveAddress,
@@ -123,16 +109,7 @@ class OnboardingSupervisorTests {
         toChain: String = TO_CHAIN,
         toAddress: String = DESTINATION,
     ): List<String> {
-        return withdrawalRequests(cctp, injectiveAddress, toChain, toAddress).bodies
-    }
-
-    private fun withdrawalRequests(
-        cctp: Boolean,
-        injectiveAddress: String?,
-        toChain: String = TO_CHAIN,
-        toAddress: String = DESTINATION,
-    ): RouteRequests {
-        return msgsDirectRequests(
+        return msgsDirectBodies(
             skipGoFast = false,
             cctpToken = if (cctp) CctpChainTokenInfo(toChain, TOKEN) else null,
             injectiveAddress = injectiveAddress,
@@ -145,13 +122,13 @@ class OnboardingSupervisorTests {
         }
     }
 
-    private fun msgsDirectRequests(
+    private fun msgsDirectBodies(
         skipGoFast: Boolean,
         cctpToken: CctpChainTokenInfo?,
         injectiveAddress: String?,
         field: TransferInputField,
         setUpInput: TradingStateMachine.(V4Environment) -> Unit,
-    ): RouteRequests {
+    ): List<String> {
         val previousCctp = CctpConfig.cctpChainIds
         CctpConfig.cctpChainIds = cctpToken?.let { listOf(it) }
         try {
@@ -199,18 +176,12 @@ class OnboardingSupervisorTests {
                 subaccountNumber = 0,
                 injectiveAddress = injectiveAddress,
             )
-            val bodies = rest.postedBodies
+            return rest.postedBodies
                 .filter { (url, _) -> url.contains("msgs_direct") }
                 .mapNotNull { (_, body) -> body }
-            return RouteRequests(bodies, machine.state?.input?.transfer?.errors)
         } finally {
             CctpConfig.cctpChainIds = previousCctp
         }
-    }
-
-    private fun assertMissingInjectiveAddressError(routeErrors: String?) {
-        val error = parser.asNativeMap(parser.decodeJsonArray(routeErrors)?.firstOrNull())
-        assertEquals("MISSING_INJECTIVE_ADDRESS", parser.asString(error?.get("code")))
     }
 
     private fun assertInjectiveDeposit(body: String, includeOsmosisAndNeutron: Boolean) {

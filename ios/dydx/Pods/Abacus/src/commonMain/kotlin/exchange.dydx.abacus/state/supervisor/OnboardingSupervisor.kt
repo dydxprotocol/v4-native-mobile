@@ -57,9 +57,6 @@ private val SMART_SWAP_OPTIONS = mapOf(
     "evm_swaps" to true,
 )
 
-// Not a Skip code; any non-null `code` marks a route payload as an error
-private const val MISSING_INJECTIVE_ADDRESS_ERROR_CODE = "MISSING_INJECTIVE_ADDRESS"
-
 private const val IBC_BRIDGE_ID = "IBC"
 private const val CCTP_BRIDGE_ID = "CCTP"
 private const val AXELAR_BRIDGE_ID = "AXELAR"
@@ -184,13 +181,6 @@ internal class OnboardingSupervisor(
             stateMachine.internalState.input.transfer.route = null
             stateMachine.internalState.input.transfer.goFastSummary = null
             stateMachine.internalState.input.transfer.summary = null
-        }
-        if (injectiveAddress?.toInjectiveEvmAddress() == null) {
-            reportMissingInjectiveAddress(subaccountNumber)
-            return
-        }
-
-        if (stateMachine.skipGoFast) {
             retrieveSkipDepositRouteGoFast(
                 state = state,
                 accountAddress = accountAddress,
@@ -227,18 +217,6 @@ internal class OnboardingSupervisor(
                 )
             }
         }
-    }
-
-    // Every route goes through Injective, so Skip can't quote one without the user's Injective address.
-    // Record a route error in Skip's shape so the transfer screens show it instead of waiting forever.
-    private fun reportMissingInjectiveAddress(subaccountNumber: Int?) {
-        Logger.e { "Cannot fetch transfer route: Injective address unavailable" }
-        val payload = mapOf(
-            "code" to MISSING_INJECTIVE_ADDRESS_ERROR_CODE,
-            "message" to "Your Injective address is unavailable. Reconnect your wallet and try again.",
-        ).toJsonPrettyPrint()
-        val oldState = stateMachine.state
-        update(stateMachine.routerRoute(payload, subaccountNumber ?: 0, null, goFast = false), oldState)
     }
 
     // externalChain (deposit source or withdrawal destination) goes last so it wins if it's also a hop
@@ -700,11 +678,6 @@ internal class OnboardingSupervisor(
         subaccountNumber: Int?,
         injectiveAddress: String?,
     ) {
-        if (injectiveAddress?.toInjectiveEvmAddress() == null) {
-            reportMissingInjectiveAddress(subaccountNumber)
-            return
-        }
-
         val isCctp =
             CctpConfig.cctpChainIds?.any { it.isCctpEnabled(state?.input?.transfer) } ?: false
         if (isCctp) {
