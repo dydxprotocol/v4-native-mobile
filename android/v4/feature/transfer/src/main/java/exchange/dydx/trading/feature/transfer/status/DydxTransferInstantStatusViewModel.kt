@@ -156,7 +156,7 @@ class DydxTransferInstantStatusViewModel @Inject constructor(
                 }
             },
             subtitle = if (completed) {
-                "Complete your deposit to send it to your dYdX trading account."
+                "Complete your deposit by transferring to your dYdX trading account."
             } else {
                 "${formatter.dollar(usdcSize, digits = 2) ?: ""} is on its way to Injective. Once it arrives, complete your deposit to start trading."
             },

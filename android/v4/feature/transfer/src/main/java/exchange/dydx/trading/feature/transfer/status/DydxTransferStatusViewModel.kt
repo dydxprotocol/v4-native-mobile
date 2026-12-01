@@ -137,7 +137,7 @@ class DydxTransferStatusViewModel @Inject constructor(
                 RouteStatus.NoHash -> localizer.localize("APP.V4_DEPOSIT.CHECK_STATUS_TITLE")
             },
             text = when (routeStatus) {
-                RouteStatus.Completed -> "Complete your deposit to send it to your dYdX trading account."
+                RouteStatus.Completed -> "Complete your deposit by transferring to your dYdX trading account."
                 RouteStatus.InProgress, RouteStatus.Step1 -> localizer.localizeWithParams(
                     path = "APP.V4_DEPOSIT.IN_PROGRESS_TEXT",
                     params = mapOf(

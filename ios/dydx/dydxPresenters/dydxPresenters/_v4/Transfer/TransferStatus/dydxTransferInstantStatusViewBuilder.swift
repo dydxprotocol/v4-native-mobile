@@ -151,7 +151,7 @@ private class dydxTransferInstantStatusViewPresenter: HostedViewPresenter<dydxTr
             if status.routeCompleted(chainId: transfer.toChainId) {
                 // TODO(localization): replace with Injective deposit keys in v4-localization
                 viewModel?.title = "USDC arrived on Injective"
-                viewModel?.subtitle = "Complete your deposit to send it to your dYdX trading account."
+                viewModel?.subtitle = "Complete your deposit by transferring to your dYdX trading account."
                 viewModel?.status = .success
                 deleteTransferInstance(transactionHash: transactionHash)
 
