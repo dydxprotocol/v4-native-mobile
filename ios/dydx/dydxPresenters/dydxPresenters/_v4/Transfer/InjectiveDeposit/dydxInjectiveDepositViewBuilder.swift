@@ -74,8 +74,8 @@ private class dydxInjectiveDepositViewPresenter: HostedViewPresenter<dydxInjecti
         let existingDepositIds = depositIds
         AbacusStateManager.shared.commitInjectiveDeposit { [weak self] success, error, _ in
             if success {
-                // The wallet deposits that funded Injective have arrived, so stop showing them as in progress
-                AbacusStateManager.shared.removeDepositTransferInstances()
+                // Stop showing the wallet deposits that funded Injective as in progress, but keep any still on their way
+                AbacusStateManager.shared.removeCompletedDepositTransferInstances()
                 self?.viewModel?.state = .depositing
                 HapticFeedback.shared?.notify(type: .success)
                 self?.awaitSubaccountDeposit(existingDepositIds: existingDepositIds)

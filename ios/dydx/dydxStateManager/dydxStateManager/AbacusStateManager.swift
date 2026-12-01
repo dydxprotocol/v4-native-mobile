@@ -405,8 +405,31 @@ public final class AbacusStateManager: NSObject {
         transferStateManager.remove(transfer: transfer)
     }
 
-    public func removeDepositTransferInstances() {
-        transferStateManager.removeDeposits()
+    private static let completedDepositsCleanupTimeoutSeconds = 60
+    private var completedDepositsCleanup: AnyCancellable?
+
+    /// Fetches the status of every tracked deposit and removes the ones whose route has completed.
+    /// Deposits still on their way stay tracked.
+    public func removeCompletedDepositTransferInstances() {
+        let deposits = transferStateManager.state?.transfers.filter { $0.transferType == .deposit } ?? []
+        guard !deposits.isEmpty else { return }
+
+        completedDepositsCleanup = state.transferStatuses
+            .compactMap { $0 }
+            .timeout(.seconds(Self.completedDepositsCleanupTimeoutSeconds), scheduler: DispatchQueue.main)
+            .sink { [weak self] statuses in
+                for deposit in deposits where statuses[deposit.transactionHash]?.routeCompleted(chainId: deposit.toChainId) == true {
+                    self?.transferStateManager.remove(transfer: deposit)
+                }
+            }
+
+        for deposit in deposits {
+            transferStatus(hash: deposit.transactionHash,
+                           fromChainId: deposit.fromChainId,
+                           toChainId: deposit.toChainId,
+                           isCctp: deposit.isCctp ?? false,
+                           requestId: deposit.requestId)
+        }
     }
 
     public func transferStatus(hash: String,

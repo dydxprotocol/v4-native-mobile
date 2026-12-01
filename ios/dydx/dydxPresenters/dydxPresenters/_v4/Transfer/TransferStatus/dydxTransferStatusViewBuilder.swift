@@ -163,7 +163,7 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                                          statuses: [String: Abacus.TransferStatus]?) {
         if let transactionHash = transactionHash,
            let status = statuses?[transactionHash] {
-            if routeCompleted(transferStatus: status, chainId: transfer.toChainId) {
+            if status.routeCompleted(chainId: transfer.toChainId) {
                 // TODO(localization): replace with Injective deposit keys in v4-localization
                 viewModel?.title = "USDC arrived on Injective"
                 viewModel?.text = "Complete your deposit to send it to your dYdX trading account."
@@ -226,7 +226,7 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                                             mintscanUrl: String?) {
         if let transactionHash = transactionHash,
            let status = statuses?[transactionHash] {
-            if routeCompleted(transferStatus: status, chainId: transfer.toChainId) {
+            if status.routeCompleted(chainId: transfer.toChainId) {
                 Tracking.shared?.logSharedEvent(ClientTrackableEventType.WithdrawFinalizedEvent(status: status))
 
                 viewModel?.title = DataLocalizer.localize(path: "APP.V4_WITHDRAWAL.COMPLETED_TITLE")
@@ -320,21 +320,6 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                 URLHandler.shared?.open(url, completionHandler: nil)
             }
         }
-    }
-
-    private func routeCompleted(transferStatus: Abacus.TransferStatus, chainId: String?) -> Bool {
-        if transferStatus.squidTransactionStatus == "success" {
-            return true
-        }
-
-        if transferStatus.status?.contains("executed") ?? false,
-           let lastStatus = transferStatus.routeStatuses?.last,
-           lastStatus.chainId == chainId,
-           lastStatus.status == "success" {
-            return true
-        }
-
-        return false
     }
 
     private func deleteTransferInstance(transactionHash: String) {

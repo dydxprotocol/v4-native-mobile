@@ -50,3 +50,21 @@ public extension GasToken {
         }
     }
 }
+
+public extension Abacus.TransferStatus {
+    /// Whether the route has delivered funds on `chainId`, its destination chain
+    func routeCompleted(chainId: String?) -> Bool {
+        if squidTransactionStatus == "success" {
+            return true
+        }
+
+        if status?.contains("executed") ?? false,
+           let lastStatus = routeStatuses?.last,
+           lastStatus.chainId == chainId,
+           lastStatus.status == "success" {
+            return true
+        }
+
+        return false
+    }
+}

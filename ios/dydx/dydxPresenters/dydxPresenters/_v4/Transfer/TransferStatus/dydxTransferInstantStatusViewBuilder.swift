@@ -148,7 +148,7 @@ private class dydxTransferInstantStatusViewPresenter: HostedViewPresenter<dydxTr
                                          statuses: [String: Abacus.TransferStatus]?) {
         if let transactionHash = transactionHash,
            let status = statuses?[transactionHash] {
-            if routeCompleted(transferStatus: status, chainId: transfer.toChainId) {
+            if status.routeCompleted(chainId: transfer.toChainId) {
                 // TODO(localization): replace with Injective deposit keys in v4-localization
                 viewModel?.title = "USDC arrived on Injective"
                 viewModel?.subtitle = "Complete your deposit to send it to your dYdX trading account."
@@ -158,21 +158,6 @@ private class dydxTransferInstantStatusViewPresenter: HostedViewPresenter<dydxTr
                 Tracking.shared?.logSharedEvent(ClientTrackableEventType.DepositFinalizedEvent(status: status))
             }
         }
-    }
-
-    private func routeCompleted(transferStatus: Abacus.TransferStatus, chainId: String?) -> Bool {
-        if transferStatus.squidTransactionStatus == "success" {
-            return true
-        }
-
-        if transferStatus.status?.contains("executed") ?? false,
-           let lastStatus = transferStatus.routeStatuses?.last,
-           lastStatus.chainId == chainId,
-           lastStatus.status == "success" {
-            return true
-        }
-
-        return false
     }
 
     private func deleteTransferInstance(transactionHash: String) {
