@@ -221,7 +221,6 @@
 		02F1D3882BEAA6CA00A9376C /* dydxTradeInputMarginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F1D3872BEAA6CA00A9376C /* dydxTradeInputMarginView.swift */; };
 		02F6E7112A8292FC0018F00C /* dydxProfileFeesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F6E7102A8292FC0018F00C /* dydxProfileFeesView.swift */; };
 		02F7010329EA192A004DEB5E /* dydxReceiptItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F7010229EA192A004DEB5E /* dydxReceiptItemView.swift */; };
-		7A1E5C342EC1A00100D1A7E1 /* dydxInjectiveDepositView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1E5C332EC1A00100D1A7E1 /* dydxInjectiveDepositView.swift */; };
 		02F958142A1BDEE500828F9A /* dydxKeyExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F958132A1BDEE500828F9A /* dydxKeyExportView.swift */; };
 		02F95A7C2A1D2C5900828F9A /* dydxPortfolioSelectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F95A7B2A1D2C5900828F9A /* dydxPortfolioSelectorView.swift */; };
 		02F95A8C2A1D6A9200828F9A /* dydxProfileHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F95A8B2A1D6A9200828F9A /* dydxProfileHistoryView.swift */; };
@@ -316,6 +315,7 @@
 		64A4DB7A296635BE008D8E20 /* dydxReceiptBuyingPowerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64A4DB79296635BE008D8E20 /* dydxReceiptBuyingPowerView.swift */; };
 		64A4DB9D296745A1008D8E20 /* dydxTradeInputTrailingPercentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64A4DB9C296745A1008D8E20 /* dydxTradeInputTrailingPercentView.swift */; };
 		64A4DC652968A17C008D8E20 /* dydxTradeInputSideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64A4DC642968A17C008D8E20 /* dydxTradeInputSideView.swift */; };
+		7A1E5C342EC1A00100D1A7E1 /* dydxInjectiveDepositView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1E5C332EC1A00100D1A7E1 /* dydxInjectiveDepositView.swift */; };
 		C8941195E6ED78EE1CE7B9D6 /* Pods_iOS_dydxViewsTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 59AC3A07F2D40D434FF03B00 /* Pods_iOS_dydxViewsTests.framework */; };
 		D389C2240B81C64330A95B2D /* Pods_iOS_dydxViews.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 74994AC06F1817485230EDBE /* Pods_iOS_dydxViews.framework */; };
 /* End PBXBuildFile section */
@@ -722,7 +722,6 @@
 		02F1D3872BEAA6CA00A9376C /* dydxTradeInputMarginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = dydxTradeInputMarginView.swift; sourceTree = "<group>"; };
 		02F6E7102A8292FC0018F00C /* dydxProfileFeesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = dydxProfileFeesView.swift; sourceTree = "<group>"; };
 		02F7010229EA192A004DEB5E /* dydxReceiptItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = dydxReceiptItemView.swift; sourceTree = "<group>"; };
-		7A1E5C332EC1A00100D1A7E1 /* dydxInjectiveDepositView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = dydxInjectiveDepositView.swift; sourceTree = "<group>"; };
 		02F958132A1BDEE500828F9A /* dydxKeyExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = dydxKeyExportView.swift; sourceTree = "<group>"; };
 		02F95A7B2A1D2C5900828F9A /* dydxPortfolioSelectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = dydxPortfolioSelectorView.swift; sourceTree = "<group>"; };
 		02F95A8B2A1D6A9200828F9A /* dydxProfileHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = dydxProfileHistoryView.swift; sourceTree = "<group>"; };
@@ -822,6 +821,7 @@
 		64A4DB9C296745A1008D8E20 /* dydxTradeInputTrailingPercentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = dydxTradeInputTrailingPercentView.swift; sourceTree = "<group>"; };
 		64A4DC642968A17C008D8E20 /* dydxTradeInputSideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = dydxTradeInputSideView.swift; sourceTree = "<group>"; };
 		74994AC06F1817485230EDBE /* Pods_iOS_dydxViews.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_iOS_dydxViews.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A1E5C332EC1A00100D1A7E1 /* dydxInjectiveDepositView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = dydxInjectiveDepositView.swift; sourceTree = "<group>"; };
 		B6435FD67A304C184D6A7E96 /* Pods-iOS-dydxViewsTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-iOS-dydxViewsTests.release.xcconfig"; path = "Target Support Files/Pods-iOS-dydxViewsTests/Pods-iOS-dydxViewsTests.release.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -1893,14 +1893,6 @@
 			path = Alerts;
 			sourceTree = "<group>";
 		};
-		7A1E5C352EC1A00100D1A7E1 /* InjectiveDeposit */ = {
-			isa = PBXGroup;
-			children = (
-				7A1E5C332EC1A00100D1A7E1 /* dydxInjectiveDepositView.swift */,
-			);
-			path = InjectiveDeposit;
-			sourceTree = "<group>";
-		};
 		02F958062A1BDED300828F9A /* KeyExport */ = {
 			isa = PBXGroup;
 			children = (
@@ -2198,6 +2190,14 @@
 				27897DA12C94E71500196F21 /* ReceiptLoadingItemView.swift */,
 			);
 			path = Components;
+			sourceTree = "<group>";
+		};
+		7A1E5C352EC1A00100D1A7E1 /* InjectiveDeposit */ = {
+			isa = PBXGroup;
+			children = (
+				7A1E5C332EC1A00100D1A7E1 /* dydxInjectiveDepositView.swift */,
+			);
+			path = InjectiveDeposit;
 			sourceTree = "<group>";
 		};
 		7A3BF1DF7DC711519B8176C6 /* Pods */ = {
