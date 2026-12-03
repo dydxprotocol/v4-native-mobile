@@ -30,7 +30,6 @@ import exchange.dydx.abacus.state.machine.TransferInputField
 import exchange.dydx.abacus.state.machine.TriggerOrdersInputField
 import exchange.dydx.abacus.state.machine.WalletConnectionType
 import exchange.dydx.abacus.state.manager.ApiState
-import exchange.dydx.abacus.state.manager.AutoSweepConfig
 import exchange.dydx.abacus.state.manager.GasToken
 import exchange.dydx.abacus.state.manager.HistoricalPnlPeriod
 import exchange.dydx.abacus.state.manager.HistoricalTradingRewardsPeriod
@@ -68,6 +67,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okio.`-DeprecatedOkio`.source
 import javax.inject.Inject
 import javax.inject.Qualifier
@@ -136,7 +137,7 @@ interface AbacusStateManagerProtocol {
     )
 
     fun screen(address: String, callback: ((Restriction) -> Unit))
-    fun commitCCTPWithdraw(callback: (Boolean, ParsingError?, Any?) -> Unit)
+    fun commitInjectiveDeposit(callback: (Boolean, ParsingError?, Any?) -> Unit)
 
     fun triggerOrders(input: String?, type: TriggerOrdersInputField?)
     fun commitTriggerOrders(callback: (SubmissionStatus) -> Unit)
@@ -237,11 +238,6 @@ class AbacusStateManager @Inject constructor(
                 NotificationProviderType.Positions,
             )
         appConfigsV2.skipGoFast = true
-
-        // v9.9 (USDC migration to Injective) rejects deposits from Noble, so sweeping a Noble
-        // balance back to dYdX would loop forever. Disabled until Abacus routes via Injective.
-        // Note: this also stops the Noble -> CCTP leg of CCTP withdrawals.
-        AutoSweepConfig.disable_autosweep = true
 
         AsyncAbacusStateManagerV2(
             deploymentUri = deploymentUri,
@@ -351,6 +347,7 @@ class AbacusStateManager @Inject constructor(
                                 userEmail = userEmail,
                             )
                         walletStateManager.setCurrentWallet(wallet)
+                        asyncStateManager.injectiveAddress = (resultMap["injectiveAddress"] as? JsonPrimitive)?.contentOrNull
                         asyncStateManager.setAddresses(
                             source = ethereumAddress,
                             account = cosmosAddress,
@@ -379,6 +376,7 @@ class AbacusStateManager @Inject constructor(
         transferStateManager.clear()
         depositAddressesStateManager.reset()
 
+        asyncStateManager.injectiveAddress = null
         asyncStateManager.setAddresses(
             source = null,
             account = null,
@@ -510,8 +508,8 @@ class AbacusStateManager @Inject constructor(
         asyncStateManager.screen(address, callback)
     }
 
-    override fun commitCCTPWithdraw(callback: (Boolean, ParsingError?, Any?) -> Unit) {
-        asyncStateManager.commitCCTPWithdraw(callback)
+    override fun commitInjectiveDeposit(callback: (Boolean, ParsingError?, Any?) -> Unit) {
+        asyncStateManager.commitInjectiveDeposit(callback)
     }
 
     override fun triggerOrders(input: String?, type: TriggerOrdersInputField?) {

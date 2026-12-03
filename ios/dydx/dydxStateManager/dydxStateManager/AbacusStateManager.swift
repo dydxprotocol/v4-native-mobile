@@ -172,11 +172,6 @@ public final class AbacusStateManager: NSObject {
         appConfigs.vaultConfigs = VaultConfigs.companion.forApp
         appConfigs.skipGoFast = true
 
-        // v9.9 (USDC migration to Injective) rejects deposits from Noble, so sweeping a Noble
-        // balance back to dYdX would loop forever. Disabled until Abacus routes via Injective.
-        // Note: this also stops the Noble -> CCTP leg of CCTP withdrawals.
-        AutoSweepConfig.shared.disable_autosweep = true
-
         return AsyncAbacusStateManagerV2(
             deploymentUri: deploymentUri,
             deployment: deployment,
@@ -229,11 +224,12 @@ public final class AbacusStateManager: NSObject {
     }
 
     public func setV4(ethereumAddress: String?, walletId: String?, cosmoAddress: String, dydxMnemonic: String, isNew: Bool, svmAddress: String?, avalancheAddress: String?, sourceWalletMnemonic: String?, loginMethod: String?, userEmail: String?) {
-        CosmoJavascript.shared.connectWallet(mnemonic: dydxMnemonic) { [weak self] _ in
+        CosmoJavascript.shared.connectWallet(mnemonic: dydxMnemonic) { [weak self] result in
             if let self = self {
                 let wallet = dydxWalletInstance.V4(ethereumAddress: ethereumAddress, walletId: walletId, cosmoAddress: cosmoAddress, mnemonic: dydxMnemonic, svmAddress: svmAddress, avalancheAddress: avalancheAddress, sourceWalletMnemonic: sourceWalletMnemonic, loginMethod: loginMethod, userEmail: userEmail)
                 self._walletState.setCurrentWallet(wallet: wallet)
                 self.asyncStateManager.setAddresses(source: ethereumAddress, account: cosmoAddress, isNew: isNew)
+                self.asyncStateManager.injectiveAddress = (result as? String)?.jsonDictionary?["injectiveAddress"] as? String
                 if walletId == "phantom-wallet" {
                     self.asyncStateManager.walletConnectionType = .solana
                 } else {
@@ -252,6 +248,7 @@ public final class AbacusStateManager: NSObject {
             dydxDepositAddressesStateManager.shared.clear()
         }
 
+        asyncStateManager.injectiveAddress = nil
         asyncStateManager.setAddresses(source: _walletState.currentWallet?.ethereumAddress, account: _walletState.currentWallet?.cosmoAddress, isNew: false)
     }
 
@@ -338,8 +335,8 @@ public final class AbacusStateManager: NSObject {
         asyncStateManager.screen(address: address, callback: callback)
     }
 
-    public func commitCCTPWithdraw(callback: @escaping ((Bool, Error?, Any?) -> Void)) {
-        asyncStateManager.commitCCTPWithdraw { success, parsingError, result in
+    public func commitInjectiveDeposit(callback: @escaping ((Bool, ParsingError?, Any?) -> Void)) {
+        asyncStateManager.commitInjectiveDeposit { success, parsingError, result in
             callback(success.boolValue, parsingError, result)
         }
     }
@@ -406,6 +403,33 @@ public final class AbacusStateManager: NSObject {
 
     public func removeTransferInstance(transfer: dydxTransferInstance) {
         transferStateManager.remove(transfer: transfer)
+    }
+
+    private static let completedDepositsCleanupTimeoutSeconds = 60
+    private var completedDepositsCleanup: AnyCancellable?
+
+    /// Fetches the status of every tracked deposit and removes the ones whose route has completed.
+    /// Deposits still on their way stay tracked.
+    public func removeCompletedDepositTransferInstances() {
+        let deposits = transferStateManager.state?.transfers.filter { $0.transferType == .deposit } ?? []
+        guard !deposits.isEmpty else { return }
+
+        completedDepositsCleanup = state.transferStatuses
+            .compactMap { $0 }
+            .timeout(.seconds(Self.completedDepositsCleanupTimeoutSeconds), scheduler: DispatchQueue.main)
+            .sink { [weak self] statuses in
+                for deposit in deposits where statuses[deposit.transactionHash]?.routeCompleted(chainId: deposit.toChainId) == true {
+                    self?.transferStateManager.remove(transfer: deposit)
+                }
+            }
+
+        for deposit in deposits {
+            transferStatus(hash: deposit.transactionHash,
+                           fromChainId: deposit.fromChainId,
+                           toChainId: deposit.toChainId,
+                           isCctp: deposit.isCctp ?? false,
+                           requestId: deposit.requestId)
+        }
     }
 
     public func transferStatus(hash: String,

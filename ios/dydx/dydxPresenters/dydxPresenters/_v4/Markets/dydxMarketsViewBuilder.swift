@@ -33,17 +33,51 @@ private class dydxMarketsViewController: HostingViewController<PlatformView, dyd
 }
 
 extension dydxMarketsBannerViewModel {
-    /// USDC migration notice, shown on the Portfolio (home) and Markets screens.
-    static func usdcMigration() -> dydxMarketsBannerViewModel {
+    // TODO(localization): move the copy to v4-localization keys
+    static func pendingInjectiveDeposit(amount: String) -> dydxMarketsBannerViewModel {
         dydxMarketsBannerViewModel(
-            text: DataLocalizer.localize(path: "APP.NOTIFICATIONS.USDC_MIGRATION"),
-            linkText: DataLocalizer.localize(path: "APP.GENERAL.LEARN_MORE"),
+            text: "\(amount) USDC is waiting on Injective. Send it to dYdX to start trading.",
+            linkText: "Complete deposit",
             navigationAction: {
-                if let url = URL(string: "https://www.dydx.xyz/blog/usdc-migration-to-injective") {
-                    URLHandler.shared?.open(url, completionHandler: nil)
-                }
+                Router.shared?.navigate(to: RoutingRequest(path: "/transfer/deposit/injective"), animated: true, completion: nil)
             }
         )
+    }
+
+    // TODO(localization): move the copy to v4-localization keys
+    static func depositInProgress(transfer: dydxTransferInstance) -> dydxMarketsBannerViewModel {
+        let amount = dydxFormatter.shared.raw(number: NSNumber(value: transfer.usdcSize ?? 0), digits: 2) ?? ""
+        let source = transfer.fromChainName.map { " from \($0)" } ?? ""
+        return dydxMarketsBannerViewModel(
+            text: "Your \(amount) USDC deposit\(source) is in progress. It can take about 20 minutes to arrive.",
+            linkText: "View status",
+            navigationAction: {
+                Router.shared?.navigate(to: RoutingRequest(path: "/transfer/status", params: ["hash": transfer.transactionHash]), animated: true, completion: nil)
+            }
+        )
+    }
+
+    private static let depositInProgressWindow: TimeInterval = 3600
+
+    /// Shown on the Portfolio (home) and Markets screens while a wallet deposit is in flight or USDC is waiting on Injective.
+    static var pendingInjectiveDepositPublisher: AnyPublisher<dydxMarketsBannerViewModel?, Never> {
+        Publishers.CombineLatest(
+            AbacusStateManager.shared.state.account
+                .map { $0?.injectiveBalances }
+                .removeDuplicates(),
+            AbacusStateManager.shared.state.transferState
+                .map(\.transfers)
+                .removeDuplicates())
+            .map { balances, transfers in
+                if let balances, balances.hasPendingDeposit {
+                    return pendingInjectiveDeposit(amount: dydxFormatter.shared.raw(number: NSNumber(value: balances.usdc), digits: 2) ?? "")
+                }
+                return transfers
+                    .last { $0.transferType == .deposit && Date().timeIntervalSince($0.date) < depositInProgressWindow }
+                    .map(depositInProgress)
+            }
+            .receive(on: DispatchQueue.main)
+            .eraseToAnyPublisher()
     }
 }
 
@@ -60,8 +94,6 @@ private class dydxMarketsViewPresenter: HostedViewPresenter<dydxMarketsViewModel
         viewModel.header = dydxMarketsHeaderViewModel(searchAction: {
             Router.shared?.navigate(to: RoutingRequest(path: "/markets/search"), animated: true, completion: nil)
         })
-
-        viewModel.banner = .usdcMigration()
 
         viewModel.summary = dydxMarketSummaryViewModel()
         viewModel.filter = dydxMarketAssetFilterViewModel(contents: FilterAction.actions.map(\.content),
@@ -93,6 +125,12 @@ private class dydxMarketsViewPresenter: HostedViewPresenter<dydxMarketsViewModel
 
     override func start() {
         super.start()
+
+        dydxMarketsBannerViewModel.pendingInjectiveDepositPublisher
+            .sink { [weak self] banner in
+                self?.viewModel?.banner = banner
+            }
+            .store(in: &subscriptions)
 
         AbacusStateManager.shared.state.marketSummary
             .sink { [weak self] (marketSummary: PerpetualMarketSummary) in

@@ -12,18 +12,6 @@ fun String.isAddressValid(): Boolean {
     }
 }
 
-fun String.toNobleAddress(): String? {
-    try {
-        val (humanReadablePart, data) = Bech32.decode(this)
-        if (humanReadablePart != "dydx") {
-            return null
-        }
-        return Bech32.encode("noble", data)
-    } catch (e: Exception) {
-        return null
-    }
-}
-
 fun String.toOsmosisAddress(): String? {
     try {
         val (humanReadablePart, data) = Bech32.decode(this)
@@ -47,27 +35,8 @@ fun String.toNeutronAddress(): String? {
     }
 }
 
-fun String.toDydxAddress(): String? {
-    try {
-        val (humanReadablePart, data) = Bech32.decode(this)
-        if (humanReadablePart != "noble") {
-            return null
-        }
-        return Bech32.encode("dydx", data)
-    } catch (e: Exception) {
-        return null
-    }
-}
-
 fun String.toCamelCase(): String {
     return this.split("_", "-")
         .mapIndexed { index, s -> if (index == 0) s.lowercase() else s.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } }
         .joinToString("")
-}
-
-// Need to wrap this in a class so iOS can access it
-object AbacusStringUtils {
-    fun toNobleAddress(dydxAddress: String): String? {
-        return dydxAddress.toNobleAddress()
-    }
 }

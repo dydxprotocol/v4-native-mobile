@@ -37,14 +37,11 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
         }
     }
 
-    // USDC migration (v9.9): wallet deposits are quoted by Skip with the user's Noble address in the route.
-    // Noble deposits are now rejected and refunded to that Noble address, where they would be stranded
-    // (the Noble sweep is disabled). Paused until Abacus routes deposits via Injective.
-    private static let walletDepositsPaused = true
-
     private let transferType: TransferType
     private let onboardingAnalytics = OnboardingAnalytics()
     private let transferAnalytics = TransferAnalytics()
+    // Static so the hash is still recorded after the wallet sheet stops this presenter or the user closes the Deposit screen
+    private static var depositSubmission: AnyCancellable?
 
     init(transferType: TransferType) {
         self.transferType = transferType
@@ -69,11 +66,6 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
     }
 
     private func update(transferInput: TransferInput, tradeErrors: [ValidationError], isOnboarded: Bool, selectedRoute: TransferRouteSelection?) {
-        if transferType == .deposit && isOnboarded && Self.walletDepositsPaused {
-            viewModel?.ctaAction = nil
-            viewModel?.ctaButtonState = .disabled(DataLocalizer.localize(path: "APP.ONBOARDING.TRANSFERS_PAUSED"))
-            return
-        }
         updateCtaAction(transferInput: transferInput, isOnboarded: isOnboarded, selectedRoute: selectedRoute)
         updateCtaButtonState(transferInput: transferInput, tradeErrors: tradeErrors, isOnboarded: isOnboarded)
     }
@@ -170,8 +162,7 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
     }
 
     private func deposit(selectedRoute: TransferRouteSelection?) {
-        guard !Self.walletDepositsPaused else { return }
-        Publishers.Zip(AbacusStateManager.shared.state.transferInput,
+        Self.depositSubmission = Publishers.Zip(AbacusStateManager.shared.state.transferInput,
                        AbacusStateManager.shared.state.currentWallet.compactMap { $0 })
             .prefix(1)
             .flatMapLatest { [weak self] input, wallet in
@@ -208,11 +199,12 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
                                                                                            txHash: hash,
                                                                                            isInstantDeposit: selectedRoute == .instant))
 
-                        self?.addTransferHash(hash: hash,
-                                              fromChainName: transferInput.chainName ?? transferInput.networkName,
-                                              toChainName: AbacusStateManager.shared.environment?.chainName,
-                                              transferInput: transferInput,
-                                              requestPayload: selectedRoute == .instant ? transferInput.goFastRequestPayload : transferInput.requestPayload)
+                        Self.addTransferHash(hash: hash,
+                                             transferType: .deposit,
+                                             fromChainName: transferInput.chainName ?? transferInput.networkName,
+                                             toChainName: AbacusStateManager.shared.environment?.chainName,
+                                             transferInput: transferInput,
+                                             requestPayload: selectedRoute == .instant ? transferInput.goFastRequestPayload : transferInput.requestPayload)
                         self?.showTransferStatus(hash: hash, transferInput: transferInput, isInstant: selectedRoute == .instant)
                         self?.resetInputFields()
                         TransferTokenDetails.shared?.refresh()
@@ -229,7 +221,6 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
                     break
                 }
             }
-            .store(in: &subscriptions)
     }
 
     // screen the specified addresses for sanctions
@@ -297,37 +288,20 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
                 Tracking.shared?.logSharedEvent(ClientTrackableEventType.WithdrawInitiatedEvent(transferInput: transferInput,
                                                                                                 summary: transferInput.summary))
 
-                if transferInput.isCctp {
-                    AbacusStateManager.shared.commitCCTPWithdraw { [weak self] success, error, result in
-                        if success {
-                            self?.transferAnalytics.logWithdrawal(transferInput: transferInput)
-                            self?.postTransaction(result: result, transferInput: transferInput)
-                        } else {
-                            Tracking.shared?.logSharedEvent(ClientTrackableEventType.WithdrawErrorEvent(transferInput: transferInput, errorMessage: error?.localizedDescription ?? ""))
-
-                            ErrorInfo.shared?.info(title: DataLocalizer.localize(path: "APP.GENERAL.ERROR"),
-                                                   message: error?.localizedDescription,
-                                                   type: .error,
-                                                   error: nil, time: nil)
-                        }
+                let gasFee = transferInput.summary?.gasFee?.doubleValue ?? 0
+                let usdcBalanceInWallet = usdcBalanceInWallet ?? 0
+                let subaccount = Int(selectedSubaccount.subaccountNumber)
+                if usdcBalanceInWallet >= gasFee {
+                    CosmoJavascript.shared.withdrawToIBC(subaccount: subaccount, amount: amount, payload: data) { [weak self] result in
+                        self?.transferAnalytics.logWithdrawal(transferInput: transferInput)
+                        self?.postTransaction(result: result, transferInput: transferInput)
                         self?.viewModel?.ctaButtonState = .enabled(DataLocalizer.localize(path: "APP.GENERAL.CONFIRM_WITHDRAW"))
                     }
                 } else {
-                    let gasFee = transferInput.summary?.gasFee?.doubleValue ?? 0
-                    let usdcBalanceInWallet = usdcBalanceInWallet ?? 0
-                    let subaccount = Int(selectedSubaccount.subaccountNumber)
-                    if usdcBalanceInWallet >= gasFee {
-                        CosmoJavascript.shared.withdrawToIBC(subaccount: subaccount, amount: amount, payload: data) { [weak self] result in
-                            self?.transferAnalytics.logWithdrawal(transferInput: transferInput)
-                            self?.postTransaction(result: result, transferInput: transferInput)
-                            self?.viewModel?.ctaButtonState = .enabled(DataLocalizer.localize(path: "APP.GENERAL.CONFIRM_WITHDRAW"))
-                        }
-                    } else {
-                        Tracking.shared?.logSharedEvent(ClientTrackableEventType.WithdrawErrorEvent(transferInput: transferInput, errorMessage: "No gas"))
+                    Tracking.shared?.logSharedEvent(ClientTrackableEventType.WithdrawErrorEvent(transferInput: transferInput, errorMessage: "No gas"))
 
-                        self.showNoGas()
-                        self.viewModel?.ctaButtonState = .enabled(DataLocalizer.localize(path: "APP.GENERAL.CONFIRM_WITHDRAW"))
-                    }
+                    self.showNoGas()
+                    self.viewModel?.ctaButtonState = .enabled(DataLocalizer.localize(path: "APP.GENERAL.CONFIRM_WITHDRAW"))
                 }
             }
         }
@@ -435,11 +409,12 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
                                                                                                     isInstantWithdraw: false))
                 }
                 let fullHash = "0x" + hash
-                addTransferHash(hash: fullHash,
-                                fromChainName: AbacusStateManager.shared.environment?.chainName,
-                                toChainName: transferInput.chainName ?? transferInput.networkName,
-                                transferInput: transferInput,
-                                requestPayload: transferInput.requestPayload)
+                Self.addTransferHash(hash: fullHash,
+                                     transferType: transferType,
+                                     fromChainName: AbacusStateManager.shared.environment?.chainName,
+                                     toChainName: transferInput.chainName ?? transferInput.networkName,
+                                     transferInput: transferInput,
+                                     requestPayload: transferInput.requestPayload)
                 showTransferStatus(hash: fullHash, transferInput: transferInput, isInstant: false)
                 resetInputFields()
                 TransferTokenDetails.shared?.refresh()
@@ -514,11 +489,13 @@ class dydxTransferInputCtaButtonViewPresenter: HostedViewPresenter<dydxTradeInpu
         }
     }
 
-    private func addTransferHash(hash: String,
-                                 fromChainName: String?,
-                                 toChainName: String?,
-                                 transferInput: TransferInput,
-                                 requestPayload: TransferInputRequestPayload?) {
+    private static func addTransferHash(hash: String,
+                                        transferType: TransferType,
+                                        fromChainName: String?,
+                                        toChainName: String?,
+                                        transferInput: TransferInput,
+                                        requestPayload: TransferInputRequestPayload?) {
+        let parser = Parser.standard
         let transfer = dydxTransferInstance(transferType: transferType.transferInstanceType,
                                             transactionHash: hash,
                                             fromChainId: requestPayload?.fromChainId,

@@ -110,7 +110,10 @@ final class WalletConnectV2Provider: NSObject, WalletOperationProviderProtocol {
             } else {
                 DispatchQueue.main.sync {
                     requestingWallet = request.wallet
-                    connectCompletions.append(completion)
+                    // A new proposal supersedes pending ones; otherwise every stale completion sends its own request on settle
+                    let staleCompletions = connectCompletions
+                    connectCompletions = [completion]
+                    staleCompletions.forEach { $0(nil, WalletError.error(code: .userCanceled, message: "Superseded by a newer connection request")) }
 
                     if request.useModal {
                         AppKit.present()

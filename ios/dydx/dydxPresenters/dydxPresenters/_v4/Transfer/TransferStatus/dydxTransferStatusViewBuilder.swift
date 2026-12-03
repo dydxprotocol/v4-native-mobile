@@ -163,9 +163,10 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                                          statuses: [String: Abacus.TransferStatus]?) {
         if let transactionHash = transactionHash,
            let status = statuses?[transactionHash] {
-            if routeCompleted(transferStatus: status, chainId: transfer.toChainId) {
-                viewModel?.title = DataLocalizer.localize(path: "APP.V4_DEPOSIT.COMPLETED_TITLE")
-                viewModel?.text = DataLocalizer.localize(path: "APP.V4_DEPOSIT.COMPLETED_TEXT")
+            if status.routeCompleted(chainId: transfer.toChainId) {
+                // TODO(localization): replace with Injective deposit keys in v4-localization
+                viewModel?.title = "USDC arrived on Injective"
+                viewModel?.text = "Complete your deposit by transferring to your dYdX trading account."
 
                 step1.status = .completed
                 step2.status = .completed
@@ -176,7 +177,7 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                 let size = parser.asNumber(transfer.usdcSize ?? transferInput?.size?.usdcSize)?.doubleValue
                 let params = ["AMOUNT_ELEMENT": dydxFormatter.shared.dollar(number: size) ?? ""]
                 viewModel?.title = DataLocalizer.localize(path: "APP.V4_DEPOSIT.IN_PROGRESS_TITLE")
-                viewModel?.text = DataLocalizer.localize(path: "APP.V4_DEPOSIT.IN_PROGRESS_TEXT", params: params) + " " + status.statusText
+                viewModel?.text = DataLocalizer.localize(path: "APP.V4_DEPOSIT.IN_PROGRESS_TEXT", params: params)
 
                 if status.routeStatuses?.first?.status == "success" {
                     step1.status = .completed
@@ -225,7 +226,7 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                                             mintscanUrl: String?) {
         if let transactionHash = transactionHash,
            let status = statuses?[transactionHash] {
-            if routeCompleted(transferStatus: status, chainId: transfer.toChainId) {
+            if status.routeCompleted(chainId: transfer.toChainId) {
                 Tracking.shared?.logSharedEvent(ClientTrackableEventType.WithdrawFinalizedEvent(status: status))
 
                 viewModel?.title = DataLocalizer.localize(path: "APP.V4_WITHDRAWAL.COMPLETED_TITLE")
@@ -239,7 +240,7 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                 let size = parser.asNumber(transfer.usdcSize ?? transferInput?.size?.usdcSize)?.doubleValue
                 let params = ["AMOUNT_ELEMENT": dydxFormatter.shared.dollar(number: size) ?? ""]
                 viewModel?.title = DataLocalizer.localize(path: "APP.V4_WITHDRAWAL.IN_PROGRESS_TITLE")
-                viewModel?.text = DataLocalizer.localize(path: "APP.V4_WITHDRAWAL.IN_PROGRESS_TEXT", params: params) + " " + status.statusText
+                viewModel?.text = DataLocalizer.localize(path: "APP.V4_WITHDRAWAL.IN_PROGRESS_TEXT", params: params)
 
                 if status.fromChainStatus?.transactionId != nil {
                     step1.status = .completed
@@ -321,21 +322,6 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
         }
     }
 
-    private func routeCompleted(transferStatus: Abacus.TransferStatus, chainId: String?) -> Bool {
-        if transferStatus.squidTransactionStatus == "success" {
-            return true
-        }
-
-        if transferStatus.status?.contains("executed") ?? false,
-           let lastStatus = transferStatus.routeStatuses?.last,
-           lastStatus.chainId == chainId,
-           lastStatus.status == "success" {
-            return true
-        }
-
-        return false
-    }
-
     private func deleteTransferInstance(transactionHash: String) {
         AbacusStateManager.shared.state.transferInstance(transactionHash: transactionHash)
             .prefix(1)
@@ -352,15 +338,5 @@ private class dydxTransferStatusViewPresenter: HostedViewPresenter<dydxTransferS
                                message: error,
                                type: .error,
                                error: nil, time: nil)
-    }
-}
-
-private extension Abacus.TransferStatus {
-    var statusText: String {
-        #if DEBUG
-            return DataLocalizer.localize(path: "APP.GENERAL.STATUS") + ": \(String(describing: status))"
-        #else
-            return ""
-        #endif
     }
 }
