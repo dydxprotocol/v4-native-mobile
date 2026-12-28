@@ -5,23 +5,11 @@ import { currentTheme } from "../../rn_style/themes/currentTheme";
 import { TURNSTILE_BASE_URL, TURNSTILE_SITE_KEY } from "../lib/constants";
 import { getTurnstileHtml, type TurnstileMessage } from "../lib/turnstileHtml";
 
-// How long a challenge may go without an answer, loading included, while it asks nothing of the
-// user. One that waits for the user has Turnstile's own timeout.
 const CHALLENGE_TIMEOUT_MS = 20_000;
 
-// The height of the standard widget, until the page reports its own
 const DEFAULT_WIDGET_HEIGHT = 65;
 
 export type TurnstileHandle = {
-  /**
-   * Runs the bot check and resolves with a token for one request. The indexer accepts a token
-   * once, so every request needs its own.
-   *
-   * Resolves with undefined if there is no site key or no token could be had. The request is then
-   * sent without one: whether to refuse it is the indexer's decision.
-   *
-   * @throws if this component left the screen meanwhile. There is then no request to send.
-   */
   getToken: () => Promise<string | undefined>;
 };
 
@@ -32,10 +20,6 @@ type Challenge = {
   timeout?: ReturnType<typeof setTimeout>;
 };
 
-/**
- * Cloudflare's Turnstile widget. It takes up no room and shows nothing, unless a challenge needs
- * the user to do something. Each challenge gets a WebView of its own, which goes away with it.
- */
 export const TurnstileCheck = forwardRef<TurnstileHandle>((_props, ref) => {
   const [challengeId, setChallengeId] = useState<number | null>(null);
   const [isInteractive, setIsInteractive] = useState(false);
@@ -97,7 +81,6 @@ export const TurnstileCheck = forwardRef<TurnstileHandle>((_props, ref) => {
   }, []);
 
   const onMessage = ({ nativeEvent }: WebViewMessageEvent) => {
-    // A message can still arrive from a challenge that has ended
     if (challengeId === null || challengeRef.current?.id !== challengeId) {
       return;
     }
@@ -138,7 +121,6 @@ export const TurnstileCheck = forwardRef<TurnstileHandle>((_props, ref) => {
         siteKey: TURNSTILE_SITE_KEY,
         theme: currentTheme.id === "light" ? "light" : "dark",
       }),
-      // The hostname the token is issued for, which the indexer checks
       baseUrl: TURNSTILE_BASE_URL,
     }),
     [challengeId],
@@ -158,13 +140,11 @@ export const TurnstileCheck = forwardRef<TurnstileHandle>((_props, ref) => {
         source={source}
         onMessage={onMessage}
         style={styles.webView}
-        // The challenge runs in frames that load from about: addresses as well
         originWhitelist={["https://*", "about:*"]}
         javaScriptEnabled
         domStorageEnabled
         thirdPartyCookiesEnabled
         scrollEnabled={false}
-        // The widget links to Cloudflare's terms
         onOpenWindow={({ nativeEvent }) => Linking.openURL(nativeEvent.targetUrl)}
         onError={({ nativeEvent }) => failChallenge(`page failed to load: ${nativeEvent.description}`)}
         onContentProcessDidTerminate={() => failChallenge("WebView was terminated")}
@@ -180,7 +160,6 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     marginBottom: 12,
   },
-  // Out of the layout but at full size, since a challenge can stall in a WebView without one
   hidden: {
     position: "absolute",
     left: 0,

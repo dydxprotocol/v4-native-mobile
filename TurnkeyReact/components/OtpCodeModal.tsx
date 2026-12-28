@@ -24,11 +24,9 @@ type OtpCodeDialogProps = {
 };
 
 type OtpCodeModalProps = Omit<OtpCodeDialogProps, "userEmail"> & {
-  /** The address the code was sent to. The modal shows while there is one. */
   userEmail: string | null;
 };
 
-/** Where the user enters the code from their email. Stays up until the app is done signing in. */
 export const OtpCodeModal = ({ userEmail, ...props }: OtpCodeModalProps) => {
   const styles = useThemedStyles(currentTheme);
 
@@ -71,14 +69,12 @@ const OtpCodeDialog = ({ userEmail, configs, onClose, onSignedIn }: OtpCodeDialo
   const isBusy = isVerifying || isResending;
   const isCodeComplete = otpCode.length === EMAIL_OTP_LENGTH;
 
-  // Starts over with every code that is sent
   useEffect(() => {
     setCanResend(false);
     const timeout = setTimeout(() => setCanResend(true), RESEND_DELAY_MS);
     return () => clearTimeout(timeout);
   }, [resentCount]);
 
-  // The input loses focus while it is disabled
   useEffect(() => {
     if (!isBusy) {
       otpInputRef.current?.focus();
@@ -93,8 +89,6 @@ const OtpCodeDialog = ({ userEmail, configs, onClose, onSignedIn }: OtpCodeDialo
     setError(null);
 
     try {
-      // Left in the verifying state when this succeeds: the app takes over from here, and closes
-      // the sign-in screen or this modal when it is done.
       onSignedIn(await verifyEmailOtp({ otpCode: code, configs }));
     } catch (err) {
       setError(await getTurnkeyErrorMessage(err));
@@ -110,7 +104,6 @@ const OtpCodeDialog = ({ userEmail, configs, onClose, onSignedIn }: OtpCodeDialo
     try {
       const turnstileToken = await turnstileRef.current?.getToken();
       await sendEmailOtp({ userEmail, turnstileToken, configs });
-      // Only the newest code is checked from here on, so what was typed of the last one goes
       otpInputRef.current?.clear();
       setOtpCode("");
       setResentCount((count) => count + 1);
@@ -233,7 +226,6 @@ const OtpCodeDialog = ({ userEmail, configs, onClose, onSignedIn }: OtpCodeDialo
 
       <TurnstileCheck ref={turnstileRef} />
 
-      {/* Keeps its height while there is no button, so that the dialog does not jump */}
       <View style={{ height: 40, justifyContent: "center" }}>
         {isResending && <ActivityIndicator color={currentTheme.colors.purple} />}
         {canResend && !isBusy && (

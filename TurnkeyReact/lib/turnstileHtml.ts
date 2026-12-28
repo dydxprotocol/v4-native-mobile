@@ -1,19 +1,11 @@
-/** What the page below reports to the app. */
 export type TurnstileMessage =
   | { type: "token"; token: string }
   | { type: "error"; reason: string }
-  // The widget started or stopped waiting for the user
   | { type: "interactive"; isInteractive: boolean }
   | { type: "height"; height: number };
 
-// JSON that is safe inside a <script>
 const toScriptValue = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
 
-/**
- * A page that runs one Turnstile challenge as soon as it loads, and reports the outcome with
- * ReactNativeWebView.postMessage. Turnstile only runs in a browser, so the app shows it in a
- * WebView.
- */
 export const getTurnstileHtml = ({
   siteKey,
   theme,
@@ -43,7 +35,6 @@ export const getTurnstileHtml = ({
       var widgetId = window.turnstile.render(container, {
         sitekey: ${toScriptValue(siteKey)},
         theme: ${toScriptValue(theme)},
-        // The full-width widget needs 300px
         size: window.innerWidth < 300 ? 'compact' : 'flexible',
         appearance: 'interaction-only',
         retry: 'never',

@@ -54,8 +54,6 @@ export const Auth = ({ configs }: { configs: TurnkeyConfigs }) => {
     setContinueModalProviderName(undefined);
   };
 
-  // A new user's dYdX address is derived by the app and sent back here to be uploaded, which is
-  // the last step of their sign-in.
   function registerDydxAddressReceivedHandler(session: DydxTurnkeySession | undefined, onFinished: () => void) {
     DeviceEventEmitter.removeAllListeners('DydxAddressReceived');
     DeviceEventEmitter.addListener(

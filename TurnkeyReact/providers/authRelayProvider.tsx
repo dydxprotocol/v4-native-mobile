@@ -86,7 +86,6 @@ export type OAuthRequest = {
 
 export type SendEmailOtpRequest = {
   userEmail: string;
-  // The token of a bot check run for this request (see TurnstileCheck)
   turnstileToken?: string;
   configs: TurnkeyConfigs;
 };
@@ -96,17 +95,13 @@ export type VerifyEmailOtpRequest = {
   configs: TurnkeyConfigs;
 };
 
-// One emailed code and what it takes to redeem it. Kept and replaced as a whole, so that a code
-// is only ever checked against the request and the key it was issued for.
 type EmailOtpAttempt = {
-  // Orders the attempts, so that a slow response cannot replace a newer code
   requestId: number;
   otpId: string;
   otpEncryptionTargetBundle: string;
   verificationKey: OtpVerificationKey;
 };
 
-// What a completed sign-in returns, whether by OAuth or by email code
 type SessionResponse = {
   session?: string;
   salt?: string;
@@ -164,7 +159,6 @@ interface AuthRelayProviderProps {
   children: ReactNode;
 }
 
-/** POSTs to one of the indexer's Turnkey endpoints and throws the errors it answers with. */
 const postTurnkeyRequest = async <T,>(
   configs: TurnkeyConfigs,
   endpoint: string,
@@ -178,7 +172,6 @@ const postTurnkeyRequest = async <T,>(
     },
     body,
   });
-  // What answers may not be the endpoint itself, and then not with JSON either
   const response = await res.json().catch(() => null);
 
   if (Array.isArray(response?.errors)) {
@@ -208,12 +201,6 @@ export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
     console.error("Error during email sign-in: ", error.message);
   };
 
-  /**
-   * Emails the user a code to sign in with. Also what Resend does: the new code takes the place
-   * of the last one.
-   *
-   * @throws if no code was sent. A code sent earlier can then still be entered.
-   */
   const sendEmailOtp = async ({
     userEmail,
     turnstileToken,
@@ -247,12 +234,6 @@ export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
     }
   };
 
-  /**
-   * Checks the code the user entered and signs them in with it. The code goes to the backend
-   * encrypted to Turnkey, which alone can read it.
-   *
-   * @throws if the code is not accepted or the sign-in that follows fails.
-   */
   const verifyEmailOtp = async ({
     otpCode,
     configs,
@@ -378,12 +359,6 @@ export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
     }
   }
 
-  /**
-   * Finishes a sign-in from the session the backend returned for it, which is the same whether
-   * the user signed in with OAuth or with an emailed code.
-   *
-   * @param privateKey the private key of the public key the session was issued to
-   */
   const handleSessionResponse = async (
     response: SessionResponse,
     privateKey: string,
