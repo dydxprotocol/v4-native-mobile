@@ -170,19 +170,26 @@ const postTurnkeyRequest = async <T,>(
   endpoint: string,
   body: string,
 ): Promise<T> => {
-  const response = await fetch(`${configs.backendApiUrl}/v4/turnkey/${endpoint}`, {
+  const res = await fetch(`${configs.backendApiUrl}/v4/turnkey/${endpoint}`, {
     method: "POST",
     headers: {
       'Content-Type': 'application/json',
       'Accept': 'application/json'
     },
     body,
-  }).then((res) => res.json());
+  });
+  // What answers may not be the endpoint itself, and then not with JSON either
+  const response = await res.json().catch(() => null);
 
-  if (response.errors && Array.isArray(response.errors)) {
+  if (Array.isArray(response?.errors)) {
     // Handle API-reported errors
     const errorMsg = response.errors.map((e: { msg: any; }) => e.msg).join(", ");
     throw new Error(`Backend Error: ${errorMsg}`);
+  }
+
+  if (!res.ok || !response) {
+    const reason = typeof response?.error === "string" ? response.error : "Request failed";
+    throw new Error(`Backend Error: ${reason} (${res.status})`);
   }
 
   return response;

@@ -30,7 +30,9 @@ export const getTurnkeyErrorMessage = async (error: unknown): Promise<string> =>
   }
 
   // The indexer refused the bot check: the request had no token, or one it did not accept
-  const reason = message.includes("turnstileToken") ? TURNSTILE_REFUSED_MESSAGE : message;
+  const reason = message.includes("turnstileToken")
+    ? TURNSTILE_REFUSED_MESSAGE
+    : message.replace("Backend Error: ", "");
   return SharedNativeModule.localize("ERRORS.GENERAL.SOMETHING_WENT_WRONG_WITH_MESSAGE", {
     ERROR_MESSAGE: reason,
   });
