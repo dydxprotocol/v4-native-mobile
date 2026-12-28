@@ -43,3 +43,12 @@ export class STORAGE_KEY {
   static PRIVATE_KEY = "privateKey";
   static DYDX_ADDRESS = "dydxAddress";
 }
+
+// The Turnstile widget email sign-in uses, the same one as v4-web (VITE_TURNSTILE_SITE_KEY).
+// Site keys are public. While this is empty no bot check runs, and the indexer refuses to send
+// sign-in emails.
+export const TURNSTILE_SITE_KEY: string = "0x4AAAAAAG60m6B0UhS9nxwp";
+
+// The page Turnstile sees the widget on. Has to be a hostname that both the widget and the
+// indexer (TURNSTILE_ALLOWED_HOSTNAMES in comlink) allow.
+export const TURNSTILE_BASE_URL = "https://dydx.trade";
