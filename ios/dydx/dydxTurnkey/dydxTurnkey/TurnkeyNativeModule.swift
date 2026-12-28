@@ -60,13 +60,6 @@ class TurnkeyNativeModule: NSObject, RCTBridgeModule {
         }
     }
 
-    @objc(onAuthRouteToDesktopQR)
-    func onAuthRouteToDesktopQR() {
-        DispatchQueue.main.async { [weak self] in
-            self?.delegate?.onAuthRouteToDesktopQR()
-        }
-    }
-
     @objc(onAuthCompleted:::::::)
     func onAuthCompleted(onboardingSignature: String, evmAddress: String, svmAddress: String, mnemonics: String, loginMethod: String, userEmail: String?, dydxAddress: String?) {
         DispatchQueue.main.async { [weak self] in

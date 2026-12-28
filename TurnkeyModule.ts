@@ -6,7 +6,6 @@ interface TurnkeyNativeModuleType {
   onJsResponse: (callbackId: string, result: string) => void;
 
   onAuthRouteToWallet: () => void;
-  onAuthRouteToDesktopQR: () => void;
   onAuthCompleted: (onboardingSignature: string, evmAddress: string, svmAddress: string,
     mnemonics: string, loginMethod: string, userEmail: string | undefined, dydxAddress: string | undefined) => void;
 
@@ -28,10 +27,6 @@ export interface NativeToJsRequestEvent {
 export interface AppleSignInCompletedEvent {
   encodedResponse: string | null;
   error: string | null;
-}
-
-export interface EmailTokenReceivedEvent {
-  token: string;
 }
 
 export interface DydxAddressReceivedEvent {

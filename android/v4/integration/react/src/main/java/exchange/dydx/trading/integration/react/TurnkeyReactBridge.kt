@@ -10,7 +10,6 @@ import javax.inject.Inject
 
 interface TurnkeyBridgeManagerDelegate {
     fun onAuthRouteToWallet()
-    fun onAuthRouteToDesktopQR()
     fun onAuthCompleted(
         onboardingSignature: String,
         evmAddress: String,
@@ -58,15 +57,6 @@ class TurnkeyReactBridge @Inject constructor(
     fun updateContext(context: com.facebook.react.bridge.ReactContext) {
         this.context = context
         _isInitialized.value = true
-    }
-
-    fun emailTokenReceived(token: String) {
-        if (!isInitialized.value) {
-            throw IllegalStateException("TurnkeyReactBridge is not initialized")
-        }
-
-        val turnkeyNativeModule = context.getNativeModule(TurnkeyNativeModule::class.java)
-        turnkeyNativeModule?.emailTokenReceived(token)
     }
 
     fun uploadDydxAddress(dydxAddress: String, callback: (String) -> Unit) {

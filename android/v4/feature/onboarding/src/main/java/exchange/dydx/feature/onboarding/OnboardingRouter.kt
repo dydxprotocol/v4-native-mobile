@@ -41,14 +41,8 @@ fun NavGraphBuilder.loginGraph(
 
     dydxComposable(
         router = appRouter,
-        route = OnboardingRoutes.turnkey + "?token={token}",
-        arguments = listOf(
-            navArgument("token") {
-                type = NavType.StringType
-                nullable = true
-            },
-        ),
-        deepLinks = appRouter.deeplinks(destination = OnboardingRoutes.turnkey, params = listOf("token")),
+        route = OnboardingRoutes.turnkey,
+        deepLinks = appRouter.deeplinks(OnboardingRoutes.turnkey),
     ) { nbse ->
         DydxTurnkeyAuthView.Content(Modifier)
     }

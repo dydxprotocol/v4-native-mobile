@@ -67,14 +67,6 @@ class dydxWalletListViewPresenter_Deprecated: HostedViewPresenter<dydxWalletList
         }
     }
 
-    private let desktopSyncViewModel: dydxSyncDesktopViewModel = {
-        let viewModel = dydxSyncDesktopViewModel()
-        viewModel.onTap = {
-            Router.shared?.navigate(to: RoutingRequest(path: "/onboard/scan/instructions"), animated: true, completion: nil)
-        }
-        return viewModel
-    }()
-
     private let debugScanViewModel: dydxDebugScanViewModel = {
         let viewModel = dydxDebugScanViewModel()
         viewModel.onTap = {
@@ -150,11 +142,7 @@ class dydxWalletListViewPresenter_Deprecated: HostedViewPresenter<dydxWalletList
         if mobileOnly {
             viewModel?.items = [wcModalViewModel] + social + allWallets
         } else {
-            if dydxBoolFeatureFlag.turnkey_ios.isEnabled {
-                viewModel?.items = debugScan + [wcModalViewModel] + social + allWallets
-            } else {
-                viewModel?.items = [desktopSyncViewModel] + debugScan + [wcModalViewModel] + social + allWallets
-            }
+            viewModel?.items = debugScan + [wcModalViewModel] + social + allWallets
         }
     }
 }

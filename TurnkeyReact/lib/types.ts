@@ -7,11 +7,6 @@ export enum LoginMethod {
   OAuth = "oauth",
 }
 
-export enum OtpType {
-  Email = "OTP_TYPE_EMAIL",
-  Sms = "OTP_TYPE_SMS",
-}
-
 export enum HashFunction {
   NoOp = "HASH_FUNCTION_NO_OP",
   SHA256 = "HASH_FUNCTION_SHA256",

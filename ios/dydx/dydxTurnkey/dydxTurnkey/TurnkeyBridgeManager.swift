@@ -10,7 +10,6 @@ import React
 
 public protocol TurnkeyBridgeManagerDelegate: AnyObject {
     func onAuthRouteToWallet()
-    func onAuthRouteToDesktopQR()
     func onAuthCompleted(onboardingSignature: String, evmAddress: String, svmAddress: String, mnemonics: String, loginMethod: String, userEmail: String?, dydxAddress: String?)
     func onAppleAuthRequest(nonce: String, publicKey: String)
 }
@@ -54,15 +53,6 @@ public class TurnkeyBridgeManager {
             "RCTDeviceEventEmitter",
             method: "emit",
             args: ["AppleSignInCompleted", ["encodedResponse": encodedResponse, "error": error]],
-            completion: nil
-        )
-    }
-
-    public func emailTokenReceived(token: String) {
-        bridge.enqueueJSCall(
-            "RCTDeviceEventEmitter",
-            method: "emit",
-            args: ["EmailTokenReceived", ["token": token]],
             completion: nil
         )
     }

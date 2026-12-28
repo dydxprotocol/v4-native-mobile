@@ -47,7 +47,6 @@ fun Preview_DydxWalletListView() {
 object DydxWalletListView : DydxComponent {
     data class ViewState(
         val localizer: LocalizerProtocol,
-        val desktopSync: DydxWalletListItemView.ViewState? = null,
         val debugScan: DydxWalletListItemView.ViewState? = null,
         val wcModal: DydxWalletListItemView.ViewState? = null,
         val wallets: List<DydxWalletListItemView.ViewState> = emptyList(),
@@ -57,7 +56,6 @@ object DydxWalletListView : DydxComponent {
         companion object {
             val preview = ViewState(
                 localizer = MockLocalizer(),
-                desktopSync = DydxWalletListItemView.ViewState.preview,
                 debugScan = DydxWalletListItemView.ViewState.preview,
                 wcModal = DydxWalletListItemView.ViewState.preview,
                 wallets = listOf(DydxWalletListItemView.ViewState.preview),
@@ -106,19 +104,10 @@ object DydxWalletListView : DydxComponent {
                     .fillMaxWidth(),
                 contentPadding = PaddingValues(16.dp),
             ) {
-                state.desktopSync?.let { item ->
-                    item(key = "desktop") {
-                        DydxWalletListItemView(item).Content(Modifier)
-                    }
-                }
-
                 state.debugScan?.let { item ->
                     item(key = "debug") {
                         DydxWalletListItemView(item).Content(Modifier)
                     }
-                }
-
-                if (state.desktopSync != null || state.debugScan != null) {
                     item(key = "spacer") { Spacer(modifier = Modifier.height(24.dp)) }
                 }
 

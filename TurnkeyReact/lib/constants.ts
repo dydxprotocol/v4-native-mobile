@@ -35,11 +35,6 @@ export const TURNKEY_PARENT_ORG_ID =
 export const RP_ID = process.env.EXPO_PUBLIC_RPID ?? "";
 export const PASSKEY_APP_NAME = process.env.EXPO_PUBLIC_PASSKEY_APP_NAME ?? "";
 
-export class STORAGE_KEY {
-  static EMAIL_SALT = "salt";
-  static ORGANIZATION_ID = "organizationId";
-  static USER_ID = "userId";
-  static EMAIL = "email";
-  static PRIVATE_KEY = "privateKey";
-  static DYDX_ADDRESS = "dydxAddress";
-}
+export const TURNSTILE_SITE_KEY: string = "0x4AAAAAAG60m6B0UhS9nxwp";
+
+export const TURNSTILE_BASE_URL = "https://dydx.trade";

@@ -90,9 +90,6 @@ private class dydxTurnkeyAuthViewConntroller: ReactNativeHostingController, Turn
 
     func navigate(to request: RoutingRequest?, animated: Bool, completion: RoutingKit.RoutingCompletionBlock?) {
         if request?.path == "/onboard/turnkey" {
-            if let token = request?.params?["token"] as? String {
-                TurnkeyBridgeManager.shared.emailTokenReceived(token: token)
-            }
             completion?(nil, true)
         } else {
             completion?(nil, false)
@@ -108,12 +105,6 @@ private class dydxTurnkeyAuthViewConntroller: ReactNativeHostingController, Turn
             Router.shared?.navigate(to: RoutingRequest(path: "/onboard/wallets", params: [
                 "backButtonRoute": "/onboard/turnkey"
             ]), animated: true, completion: nil)
-        }
-    }
-
-    func onAuthRouteToDesktopQR() {
-        Router.shared?.navigate(to: RoutingRequest(path: "/action/dismiss"), animated: true) { _, _ in
-            Router.shared?.navigate(to: RoutingRequest(path: "/onboard/scan/instructions"), animated: true, completion: nil)
         }
     }
 

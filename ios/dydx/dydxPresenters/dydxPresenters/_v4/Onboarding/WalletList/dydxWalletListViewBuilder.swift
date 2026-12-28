@@ -73,14 +73,6 @@ private class dydxWalletListViewPresenter: HostedViewPresenter<dydxWalletListVie
         return viewModel
     }()
 
-    private let desktopSyncViewModel: dydxSyncDesktopViewModel = {
-        let viewModel = dydxSyncDesktopViewModel()
-        viewModel.onTap = {
-            Router.shared?.navigate(to: RoutingRequest(path: "/onboard/scan/instructions"), animated: true, completion: nil)
-        }
-        return viewModel
-    }()
-
     private let debugScanViewModel: dydxDebugScanViewModel = {
         let viewModel = dydxDebugScanViewModel()
         viewModel.onTap = {
@@ -107,7 +99,6 @@ private class dydxWalletListViewPresenter: HostedViewPresenter<dydxWalletListVie
         super.init()
 
         viewModel = dydxWalletListViewModel()
-        viewModel?.syncDesktopView = mobileOnly ? nil : desktopSyncViewModel
         viewModel?.debugView = UIDevice.current.isSimulator ? debugScanViewModel : nil
         viewModel?.metamaskView = metamaskViewModel
         viewModel?.phantomView = phantomViewModel
