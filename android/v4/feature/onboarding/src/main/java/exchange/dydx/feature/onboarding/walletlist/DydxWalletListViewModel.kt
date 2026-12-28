@@ -12,8 +12,6 @@ import exchange.dydx.dydxstatemanager.AbacusStateManagerProtocol
 import exchange.dydx.feature.onboarding.walletlist.components.DydxWalletListItemView
 import exchange.dydx.trading.common.AppConfig
 import exchange.dydx.trading.common.DydxViewModel
-import exchange.dydx.trading.common.featureflags.DydxBoolFeatureFlag
-import exchange.dydx.trading.common.featureflags.DydxFeatureFlags
 import exchange.dydx.trading.common.navigation.DydxRouter
 import exchange.dydx.trading.common.navigation.OnboardingRoutes
 import kotlinx.coroutines.flow.Flow
@@ -27,7 +25,6 @@ class DydxWalletListViewModel @Inject constructor(
     val router: DydxRouter,
     val abacusStateManager: AbacusStateManagerProtocol,
     savedStateHandle: SavedStateHandle,
-    private val featureFlags: DydxFeatureFlags,
 ) : ViewModel(), DydxViewModel {
 
     private var context: Context? = null
@@ -81,11 +78,6 @@ class DydxWalletListViewModel @Inject constructor(
             }
             _state.value = DydxWalletListView.ViewState(
                 localizer = localizer,
-                desktopSync = if (!mobileOnly && !featureFlags.isFeatureEnabled(DydxBoolFeatureFlag.ff_turnkey_android)) {
-                    desktopSync
-                } else {
-                    null
-                },
                 debugScan = if (!mobileOnly) {
                     debugScan
                 } else {
@@ -121,21 +113,6 @@ class DydxWalletListViewModel @Inject constructor(
                 router.navigateTo(
                     route = OnboardingRoutes.connect + "/walletconnect_modal",
                     presentation = DydxRouter.Presentation.Modal,
-                )
-            },
-        )
-    }
-
-    private val desktopSync: DydxWalletListItemView.ViewState by lazy {
-        DydxWalletListItemView.ViewState(
-            iconUrl = exchange.dydx.trading.feature.shared.R.drawable.icon_qrcode,
-            main = localizer.localize("APP.GENERAL.SYNC_WITH_DESKTOP"),
-            trailing = localizer.localize("APP.ONBOARDING.SCAN_QR_CODE"),
-            onTap = {
-                router.navigateBack()
-                router.navigateTo(
-                    route = OnboardingRoutes.desktop_scan,
-                    presentation = DydxRouter.Presentation.Push,
                 )
             },
         )

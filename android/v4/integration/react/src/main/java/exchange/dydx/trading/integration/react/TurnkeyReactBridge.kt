@@ -10,7 +10,6 @@ import javax.inject.Inject
 
 interface TurnkeyBridgeManagerDelegate {
     fun onAuthRouteToWallet()
-    fun onAuthRouteToDesktopQR()
     fun onAuthCompleted(
         onboardingSignature: String,
         evmAddress: String,

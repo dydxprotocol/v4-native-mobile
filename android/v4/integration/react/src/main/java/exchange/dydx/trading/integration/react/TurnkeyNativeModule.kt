@@ -76,11 +76,6 @@ internal class TurnkeyNativeModule(
     }
 
     @ReactMethod
-    fun onAuthRouteToDesktopQR() {
-        delegate?.onAuthRouteToDesktopQR()
-    }
-
-    @ReactMethod
     fun onAuthCompleted(
         onboardingSignature: String,
         evmAddress: String,

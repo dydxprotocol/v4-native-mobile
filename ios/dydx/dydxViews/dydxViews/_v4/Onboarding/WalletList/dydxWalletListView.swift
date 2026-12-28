@@ -12,7 +12,6 @@ import Utilities
 
 public class dydxWalletListViewModel: PlatformViewModel {
     @Published public var socialView: dydxSocialViewModel?
-    @Published public var syncDesktopView: dydxSyncDesktopViewModel?
     @Published public var debugView: dydxDebugScanViewModel?
     @Published public var metamaskView: dydxMetamaskViewModel?
     @Published public var phantomView: dydxPhantomViewModel?
@@ -26,7 +25,6 @@ public class dydxWalletListViewModel: PlatformViewModel {
     public static var previewValue: dydxWalletListViewModel {
         let vm = dydxWalletListViewModel()
         vm.socialView = .previewValue
-        vm.syncDesktopView = .previewValue
         vm.debugView = .previewValue
         vm.metamaskView = .previewValue
         vm.phantomView = .previewValue
@@ -56,7 +54,6 @@ public class dydxWalletListViewModel: PlatformViewModel {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 12) {
 
-                        self.syncDesktopView?.createView(parentStyle: style)
                         self.debugView?.createView(parentStyle: style)
                         self.metamaskView?.createView(parentStyle: style)
                         self.phantomView?.createView(parentStyle: style)

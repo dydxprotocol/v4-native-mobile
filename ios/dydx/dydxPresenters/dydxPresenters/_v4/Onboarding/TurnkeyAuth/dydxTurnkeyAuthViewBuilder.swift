@@ -108,12 +108,6 @@ private class dydxTurnkeyAuthViewConntroller: ReactNativeHostingController, Turn
         }
     }
 
-    func onAuthRouteToDesktopQR() {
-        Router.shared?.navigate(to: RoutingRequest(path: "/action/dismiss"), animated: true) { _, _ in
-            Router.shared?.navigate(to: RoutingRequest(path: "/onboard/scan/instructions"), animated: true, completion: nil)
-        }
-    }
-
     func onAuthCompleted(onboardingSignature: String, evmAddress: String, svmAddress: String, mnemonics: String, loginMethod: String, userEmail: String?, dydxAddress: String?) {
         CosmoJavascript.shared.deriveCosmosKey(signature: onboardingSignature) { [weak self] data in
             if let resultObject = (data as? String)?.jsonDictionary,

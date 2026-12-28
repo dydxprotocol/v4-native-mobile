@@ -100,16 +100,6 @@ class DydxTurnkeyAuthViewModel @Inject constructor(
         }
     }
 
-    override fun onAuthRouteToDesktopQR() {
-        viewModelScope.launch {
-            router.navigateBack()
-            router.navigateTo(
-                route = OnboardingRoutes.desktop_scan + "?backButtonRoute=${OnboardingRoutes.turnkey}",
-                presentation = DydxRouter.Presentation.Modal,
-            )
-        }
-    }
-
     override fun onAuthCompleted(
         onboardingSignature: String,
         evmAddress: String,

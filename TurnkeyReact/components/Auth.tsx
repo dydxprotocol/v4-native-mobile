@@ -108,7 +108,6 @@ export const Auth = ({ configs }: { configs: TurnkeyConfigs }) => {
   const signInTitle = useLocalizedString("APP.TURNKEY_ONBOARD.SIGN_IN_TITLE");
   const signInDescription = useLocalizedString("APP.TURNKEY_ONBOARD.SIGN_IN_DESCRIPTION");
   const orText = useLocalizedString("APP.GENERAL.OR") ?? "Or";
-  const signInDesktopText = useLocalizedString("APP.TURNKEY_ONBOARD.SIGN_IN_DESKTOP");
   const signInWalletText = useLocalizedString("APP.TURNKEY_ONBOARD.SIGN_IN_WALLET");
 
   return (
@@ -181,24 +180,6 @@ export const Auth = ({ configs }: { configs: TurnkeyConfigs }) => {
           />
           <Text style={styles.actionButtonText}>Sign in with Passkey</Text>
         </TouchableOpacity> */}
-
-          {/* Sign in with Desktop */}
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={async () => {
-              TurnkeyNativeModule.onAuthRouteToDesktopQR();
-            }}>
-            <Image
-              source={require('../../rn_style/assets/icon_desktop.png')}
-              style={{ width: 18, height: 18, marginEnd: 8, tintColor: currentTheme.colors.textSecondary }}
-            />
-            <Text style={styles.actionButtonText}>{signInDesktopText}</Text>
-            <Image
-              source={require('../../rn_style/assets/chevron_right.png')}
-              style={{ height: 10, tintColor: currentTheme.colors.textTertiary }}
-              resizeMode="contain"
-            />
-          </TouchableOpacity>
 
           {/* Sign in with Wallet */}
           <TouchableOpacity
