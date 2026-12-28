@@ -1,74 +1,39 @@
 import * as React from "react";
 import { Input } from "../components/ui/input";
 import { useThemedStyles } from '../turnkeyStyle';
-import { Image, Modal, View, TouchableOpacity } from "react-native";
+import { ActivityIndicator, Image, View, TouchableOpacity } from "react-native";
 import { Text } from './ui/text';
-import { useEffect, useState } from 'react';
-import { useAuthRelay } from "../hooks/useAuthRelay";
+import { useState } from 'react';
 import { TurnkeyConfigs } from "../sharedConfigs";
-import { EmbeddedKeyAndNonce } from "./useEmbeddedKeyAndNonce";
-import { Button } from "./ui/button";
-import { OtpType } from "../lib/types";
 import { currentTheme } from "../../rn_style/themes/currentTheme";
-import { SharedNativeModule } from "../../SharedNativeModule";
 import { useLocalizedString } from '../../useLocalizedString';
 
 interface EmailInputProps {
-  embeddedKeyAndNonce: EmbeddedKeyAndNonce;
   configs: TurnkeyConfigs;
+  disabled: boolean;
+  isSending: boolean;
+  onSubmit: (email: string) => void;
   focusChanged: (isFocused: boolean) => void;
 }
 
 export const EmailInput = ({
-  embeddedKeyAndNonce,
   configs,
+  disabled,
+  isSending,
+  onSubmit,
   focusChanged,
 }: EmailInputProps) => {
-  const { initOtpLogin, state } = useAuthRelay();
   const [email, setEmail] = useState<string>('');
   const [isValidEmail, setIsValidEmail] = useState<boolean>(false);
   const styles = useThemedStyles(currentTheme);
 
-  const [checkEmailModalVisible, setCheckEmailModalVisible] = useState(false);
-  const [showResendButton, setShowResendButton] = useState(false);
-
   const emailPlaceholder = useLocalizedString("APP.TURNKEY_ONBOARD.EMAIL_PLACEHOLDER");
   const emailLabel = useLocalizedString("APP.GENERAL.EMAIL");
-
-  const handleEmailSubmit = () => {
-    if (isValidEmail) {
-      SharedNativeModule.trackEvent("TurnkeyLoginInitiated", { "signinMethod": "email" });
-      initOtpLogin({
-        otpType: OtpType.Email,
-        contact: email,
-        embeddedKeyAndNonce: embeddedKeyAndNonce,
-        configs: configs,
-      });
-      setCheckEmailModalVisible(true);
-      setShowResendButton(false); // hide initially
-      setTimeout(() => {
-        setShowResendButton(true); // show after 10s
-      }, 10000);
-    }
-  };
 
   const defaultEmail = configs.isSamsungDevice ? ' ' : ''; // Workaround for a React Native bug on Samsung devices
 
   return (
     <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
-      <CheckEmailModal
-        visible={checkEmailModalVisible}
-        onClose={() => setCheckEmailModalVisible(false)}
-        onResend={() => {
-          SharedNativeModule.trackEvent("TurnkeyResendEMailClick", {});
-          handleEmailSubmit();
-        }}
-        showResendButton={showResendButton}
-        configs={configs}
-        currentTheme={currentTheme}
-        styles={styles}
-      />
-
       {configs.isSamsungDevice ? (
         <Text style={{
           fontSize: currentTheme.fontSizes.medium,
@@ -112,134 +77,23 @@ export const EmailInput = ({
       />
 
       <TouchableOpacity
-        disabled={!!state.loading || !isValidEmail}
-        onPress={handleEmailSubmit}
+        disabled={disabled || isSending || !isValidEmail}
+        onPress={() => onSubmit(email)}
         style={[
           styles.sendButton,
           { backgroundColor: isValidEmail ? currentTheme.colors.purple : currentTheme.colors.textTertiary }
         ]}
       >
-        <Image
-          source={require('../../rn_style/assets/icon_arrow.png')}
-          style={{ width: 12, height: 12, tintColor: currentTheme.colors.white }}
-        />
+        {isSending ? (
+          <ActivityIndicator style={{ width: 12, height: 12 }} size={12} color={currentTheme.colors.white} />
+        ) : (
+          <Image
+            source={require('../../rn_style/assets/icon_arrow.png')}
+            style={{ width: 12, height: 12, tintColor: currentTheme.colors.white }}
+          />
+        )}
       </TouchableOpacity>
     </View>
-  );
-};
-
-type CheckEmailModalProps = {
-  visible: boolean;
-  onClose: () => void;
-  onResend: () => void;
-  showResendButton: boolean;
-  configs: any; // Replace with proper type
-  currentTheme: any; // Replace with proper type
-  styles: any;
-};
-
-const CheckEmailModal = ({
-  visible,
-  onClose,
-  onResend,
-  showResendButton,
-  configs,
-  currentTheme,
-  styles,
-}: CheckEmailModalProps) => {
-  const checkEmailTitle = useLocalizedString('APP.TURNKEY_ONBOARD.CHECK_EMAIL_TITLE');
-  const checkEmailDescription = useLocalizedString('APP.TURNKEY_ONBOARD.CHECK_EMAIL_DESCRIPTION');
-  const resendText = useLocalizedString('APP.TURNKEY_ONBOARD.RESEND');
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <View style={styles.modalOverlay}>
-        <View>
-          <View style={styles.modalDialog}>
-            <View style={{ width: '100%', alignItems: 'flex-end' }}>
-              <Button onPress={onClose}>
-                <Image
-                  source={require('../../rn_style/assets/x-mark.png')}
-                  style={{
-                    width: 16,
-                    height: 16,
-                    tintColor: currentTheme.colors.textPrimary,
-                    marginBottom: 24,
-                  }}
-                />
-              </Button>
-            </View>
-            <Image
-              source={require('../../rn_style/assets/icon_mail2.png')}
-              style={{
-                width: 48,
-                height: 48,
-                marginEnd: 8,
-                tintColor: currentTheme.colors.textPrimary,
-                marginBottom: 12,
-              }}
-            />
-            <Text
-              style={{
-                fontSize: currentTheme.fontSizes.medium,
-                color: currentTheme.colors.textPrimary,
-                marginBottom: 8,
-              }}
-            >
-              {checkEmailTitle}
-            </Text>
-            <Text
-              style={{
-                fontSize: currentTheme.fontSizes.small,
-                color: currentTheme.colors.textTertiary,
-                textAlign: 'center',
-                marginBottom: 24,
-              }}
-            >
-              {checkEmailDescription}
-            </Text>
-
-            {showResendButton && (
-              <Button onPress={onResend}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: currentTheme.colors.layer5,
-                    borderRadius: 999,
-                    paddingHorizontal: 20,
-                    paddingVertical: 10,
-                  }}
-                >
-                  <Image
-                    source={require('../../rn_style/assets/icon_refresh.png')}
-                    style={{
-                      width: 16,
-                      height: 16,
-                      tintColor: currentTheme.colors.purple,
-                      marginRight: 6,
-                    }}
-                  />
-                  <Text
-                    style={{
-                      color: currentTheme.colors.purple,
-                      fontSize: currentTheme.fontSizes.small,
-                    }}
-                  >
-                    {resendText}
-                  </Text>
-                </View>
-              </Button>
-            )}
-          </View>
-        </View>
-      </View>
-    </Modal>
   );
 };
 

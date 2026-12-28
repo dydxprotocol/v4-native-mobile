@@ -30,10 +30,6 @@ export interface AppleSignInCompletedEvent {
   error: string | null;
 }
 
-export interface EmailTokenReceivedEvent {
-  token: string;
-}
-
 export interface DydxAddressReceivedEvent {
   callbackId: string;
   dydxAddress: string;

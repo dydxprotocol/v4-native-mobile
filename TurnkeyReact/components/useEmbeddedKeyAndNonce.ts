@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   generateP256KeyPair,
 } from "@turnkey/crypto";
-import { LoginMethod } from "../lib/types";
 
 /**
  * The nonce is a unique, cryptographically secure string used to ensure the authenticity and integrity
@@ -26,7 +25,7 @@ export type EmbeddedKeyAndNonce = {
   refreshNonce: () => Promise<void>;
 };
 
-export const useEmbeddedKeyAndNonce = (loginMethod: LoginMethod): EmbeddedKeyAndNonce => {
+export const useEmbeddedKeyAndNonce = (): EmbeddedKeyAndNonce => {
   const [privateKey, setPrivateKey] = useState<string | null>(null);
   const [targetPublicKey, setTargetPublicKey] = useState<string | null>(null);
   const [nonce, setNonce] = useState<string | null>(null);
@@ -38,12 +37,7 @@ export const useEmbeddedKeyAndNonce = (loginMethod: LoginMethod): EmbeddedKeyAnd
       const privKey = keypair.privateKey;
       setPrivateKey(privKey);
 
-      var pubKey: string;
-      if (loginMethod === LoginMethod.OAuth) {
-        pubKey = keypair.publicKey;
-      } else {
-        pubKey = keypair.publicKeyUncompressed; // 65-byte uncompressed public key
-      }
+      const pubKey = keypair.publicKey;
       setTargetPublicKey(pubKey);
 
       const hashedNonce = SHA256(pubKey).toString();

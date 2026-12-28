@@ -1,4 +1,4 @@
-import { ReactNode, createContext, useReducer } from "react";
+import { ReactNode, createContext, useReducer, useRef } from "react";
 import { LoginMethod } from "../lib/types";
 import {
   User,
@@ -7,12 +7,14 @@ import { TurnkeyNativeModule } from "../../TurnkeyModule";
 import { DydxTurnkeySession } from "./dydxTurnkeySession";
 import { EmbeddedKeyAndNonce } from "../components/useEmbeddedKeyAndNonce";
 import { TurnkeyConfigs } from "../sharedConfigs";
-import { decryptCredentialBundle, getPublicKey } from "@turnkey/crypto";
+import { encryptOtpCodeToBundle, generateP256KeyPair } from "@turnkey/crypto";
 import {
-  uint8ArrayToHexString,
-} from "@turnkey/encoding";
-import { getValueWithKey, setValueWithKey } from "../lib/store";
-import { STORAGE_KEY } from "../lib/constants";
+  buildOtpLoginBody,
+  generateOtpVerificationKey,
+  OtpInitResponse,
+  OtpVerificationKey,
+  OtpVerifyResponse,
+} from "../lib/emailOtp";
 import { jwtDecode } from 'jwt-decode';
 import { decodeBase64 } from "../lib/utils";
 import { SharedNativeModule } from "../../SharedNativeModule";
@@ -82,17 +84,34 @@ export type OAuthRequest = {
   configs: TurnkeyConfigs;
 };
 
-export type OtpAuthRequest = {
-  otpType: string;
-  contact: string;
-  embeddedKeyAndNonce: EmbeddedKeyAndNonce;
+export type SendEmailOtpRequest = {
+  userEmail: string;
+  // The token of a bot check run for this request (see TurnstileCheck)
+  turnstileToken?: string;
   configs: TurnkeyConfigs;
 };
 
-export type OtpAuthComplete = {
-  otpType: string;
-  token: string;
+export type VerifyEmailOtpRequest = {
+  otpCode: string;
   configs: TurnkeyConfigs;
+};
+
+// One emailed code and what it takes to redeem it. Kept and replaced as a whole, so that a code
+// is only ever checked against the request and the key it was issued for.
+type EmailOtpAttempt = {
+  // Orders the attempts, so that a slow response cannot replace a newer code
+  requestId: number;
+  otpId: string;
+  otpEncryptionTargetBundle: string;
+  verificationKey: OtpVerificationKey;
+};
+
+// What a completed sign-in returns, whether by OAuth or by email code
+type SessionResponse = {
+  session?: string;
+  salt?: string;
+  dydxAddress?: string;
+  alreadyExists?: boolean;
 };
 
 export type UploadDydxAddressRequest = {
@@ -103,8 +122,8 @@ export type UploadDydxAddressRequest = {
 
 export interface AuthRelayProviderType {
   state: AuthState;
-  initOtpLogin: (params: OtpAuthRequest) => Promise<void>;
-  completeOtpAuth: (params: OtpAuthComplete) => Promise<DydxTurnkeySession | undefined>;
+  sendEmailOtp: (params: SendEmailOtpRequest) => Promise<void>;
+  verifyEmailOtp: (params: VerifyEmailOtpRequest) => Promise<DydxTurnkeySession>;
   signUpWithPasskey: () => Promise<void>;
   loginWithPasskey: () => Promise<void>;
   loginWithOAuth: (params: OAuthRequest) => Promise<DydxTurnkeySession | undefined>;
@@ -115,8 +134,8 @@ export interface AuthRelayProviderType {
 
 export const AuthRelayContext = createContext<AuthRelayProviderType>({
   state: initialState,
-  initOtpLogin: async () => Promise.resolve(),
-  completeOtpAuth: async () => Promise.resolve(undefined),
+  sendEmailOtp: async () => Promise.resolve(),
+  verifyEmailOtp: async () => Promise.reject(new Error("AuthRelayProvider is missing")),
   signUpWithPasskey: async () => Promise.resolve(),
   loginWithPasskey: async () => Promise.resolve(),
   loginWithOAuth: async () => Promise.resolve(undefined),
@@ -126,12 +145,10 @@ export const AuthRelayContext = createContext<AuthRelayProviderType>({
 });
 
 type SendSignInRequestParams = {
-  headers: HeadersInit;
   body: string;
   embeddedKeyAndNonce: EmbeddedKeyAndNonce;
   configs: TurnkeyConfigs;
-  loginMethod: LoginMethod;
-  providerName?: string;
+  providerName: string;
   userEmail?: string;
 };
 
@@ -147,94 +164,130 @@ interface AuthRelayProviderProps {
   children: ReactNode;
 }
 
+/** POSTs to one of the indexer's Turnkey endpoints and throws the errors it answers with. */
+const postTurnkeyRequest = async <T,>(
+  configs: TurnkeyConfigs,
+  endpoint: string,
+  body: string,
+): Promise<T> => {
+  const response = await fetch(`${configs.backendApiUrl}/v4/turnkey/${endpoint}`, {
+    method: "POST",
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
+    body,
+  }).then((res) => res.json());
+
+  if (response.errors && Array.isArray(response.errors)) {
+    // Handle API-reported errors
+    const errorMsg = response.errors.map((e: { msg: any; }) => e.msg).join(", ");
+    throw new Error(`Backend Error: ${errorMsg}`);
+  }
+
+  return response;
+};
+
 export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
   children,
 }) => {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
-  const initOtpLogin = async ({
-    otpType,
-    contact,
-    embeddedKeyAndNonce,
-    configs,
-  }: OtpAuthRequest) => {
-    const inputBody = {
-      "signinMethod": "email",
-      "userEmail": contact,
-      "targetPublicKey": embeddedKeyAndNonce.targetPublicKey,
-      "magicLink":  configs.deploymentUri + "onboard/turnkey?token",
-    };
-    const headers = {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    };
+  const emailOtpAttemptRef = useRef<EmailOtpAttempt | null>(null);
+  const emailOtpRequestCountRef = useRef(0);
 
-    sendSignInRequest({
-      headers: headers,
-      body: JSON.stringify(inputBody),
-      embeddedKeyAndNonce,
-      configs,
-      loginMethod: LoginMethod.Email,
-      providerName: undefined,
-      userEmail: contact
-    });
+  const trackEmailLoginError = (error: any) => {
+    SharedNativeModule.trackEvent("TurnkeyLoginError", { "signinMethod": "email", "error": error.message });
+    console.error("Error during email sign-in: ", error.message);
   };
 
-  const completeOtpAuth = async ({
-    otpType,
-    token,
+  /**
+   * Emails the user a code to sign in with. Also what Resend does: the new code takes the place
+   * of the last one.
+   *
+   * @throws if no code was sent. A code sent earlier can then still be entered.
+   */
+  const sendEmailOtp = async ({
+    userEmail,
+    turnstileToken,
     configs,
-  }: OtpAuthComplete): Promise<DydxTurnkeySession | undefined>  => {
-    dispatch({ type: "LOADING", payload: LoginMethod.Email });
+  }: SendEmailOtpRequest) => {
+    emailOtpRequestCountRef.current += 1;
+    const requestId = emailOtpRequestCountRef.current;
+
     try {
-      const deleteKey = true; // Set to true to delete the key after use
-      const decryptKey = await getValueWithKey(deleteKey, STORAGE_KEY.PRIVATE_KEY);
-      if (!decryptKey) {
-        throw new Error("No private decrypt key found in storage");
+      const verificationKey = generateOtpVerificationKey();
+      const { otpId, otpEncryptionTargetBundle } = await postTurnkeyRequest<OtpInitResponse>(
+        configs,
+        "otp/init",
+        JSON.stringify({ userEmail, ...(turnstileToken ? { turnstileToken } : {}) }),
+      );
+      if (!otpId || !otpEncryptionTargetBundle) {
+        throw new Error("No email code was issued");
       }
 
-      const privateKey = decryptCredentialBundle(token, decryptKey);
-      const publicKey = uint8ArrayToHexString(getPublicKey(privateKey));
-
-      const salt = await getValueWithKey(deleteKey, STORAGE_KEY.EMAIL_SALT)
-      if (!salt) {
-        throw new Error("No salt found in storage");
+      if (requestId > (emailOtpAttemptRef.current?.requestId ?? 0)) {
+        emailOtpAttemptRef.current = {
+          requestId,
+          otpId,
+          otpEncryptionTargetBundle,
+          verificationKey,
+        };
       }
-      const organizationId = await getValueWithKey(deleteKey, STORAGE_KEY.ORGANIZATION_ID);
-      if (!organizationId) {
-        throw new Error("No organizationId found in storage");
-      }
-      const userId = await getValueWithKey(deleteKey, STORAGE_KEY.USER_ID);
-      if (!userId) {
-        throw new Error("No userId found in storage");
-      }
-      const userEmail = await getValueWithKey(deleteKey, STORAGE_KEY.EMAIL);
-      if (!userEmail) {
-        throw new Error("No userEmail found in storage");
-      }
-      var dydxAddress = await getValueWithKey(deleteKey, STORAGE_KEY.DYDX_ADDRESS);
-
-      const dydxSession = new DydxTurnkeySession(
-        privateKey, publicKey, configs, organizationId, userId
-      )
-
-      await onboardDydx({
-        dydxSession,
-        salt,
-        loginMethod: LoginMethod.Email,
-        userEmail,
-        dydxAddress: dydxAddress ?? undefined
-      });
-
-      return Promise.resolve(dydxSession);
-
     } catch (error: any) {
-      SharedNativeModule.trackEvent("TurnkeyLoginError", { "signinMethod": "email", "error": error.message });
-  
-      console.error("Error decrypting credential bundle:", error);
-      dispatch({ type: "ERROR", payload: error.message });
-    } finally {
-      dispatch({ type: "LOADING", payload: null });
+      trackEmailLoginError(error);
+      throw error;
+    }
+  };
+
+  /**
+   * Checks the code the user entered and signs them in with it. The code goes to the backend
+   * encrypted to Turnkey, which alone can read it.
+   *
+   * @throws if the code is not accepted or the sign-in that follows fails.
+   */
+  const verifyEmailOtp = async ({
+    otpCode,
+    configs,
+  }: VerifyEmailOtpRequest): Promise<DydxTurnkeySession> => {
+    try {
+      const attempt = emailOtpAttemptRef.current;
+      if (!attempt) {
+        throw new Error("No email code to verify");
+      }
+
+      const encryptedOtpBundle = await encryptOtpCodeToBundle(
+        otpCode,
+        attempt.otpEncryptionTargetBundle,
+        attempt.verificationKey.publicKey,
+      );
+      const { verificationToken, userExists, email } = await postTurnkeyRequest<OtpVerifyResponse>(
+        configs,
+        "otp/verify",
+        JSON.stringify({ otpId: attempt.otpId, encryptedOtpBundle }),
+      );
+      if (!verificationToken || !email) {
+        throw new Error("No verification token provided in response");
+      }
+
+      const sessionKey = generateP256KeyPair();
+      const loginBody = await buildOtpLoginBody({
+        verificationToken,
+        userExists: userExists === true,
+        email,
+        sessionPublicKey: sessionKey.publicKey,
+        verificationKey: attempt.verificationKey,
+      });
+      const response = await postTurnkeyRequest<SessionResponse>(
+        configs,
+        "otp/login",
+        JSON.stringify(loginBody),
+      );
+
+      return await handleSessionResponse(response, sessionKey.privateKey, configs, "email", email);
+    } catch (error: any) {
+      trackEmailLoginError(error);
+      throw error;
     }
   };
 
@@ -256,7 +309,7 @@ export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
     dispatch({ type: "LOADING", payload: LoginMethod.OAuth });
     try {
       const response = decodeBase64(encodedResponse)
-      const result = await handleOauthResponse(response, embeddedKeyAndNonce, configs, providerName, undefined);
+      const result = await handleSessionResponse(response, embeddedKeyAndNonce.privateKey!, configs, providerName, undefined);
       return Promise.resolve(result);
     } catch (error: any) {
       SharedNativeModule.trackEvent("TurnkeyLoginError", { "signinMethod": providerName, "error": error.message });
@@ -286,17 +339,11 @@ export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
       "oidcToken": oidcToken,
       "userEmail": decoded.email,
     };
-    const headers = {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    };
 
     const result = await sendSignInRequest({
-      headers: headers,
       body: JSON.stringify(inputBody),
       embeddedKeyAndNonce,
       configs,
-      loginMethod: LoginMethod.OAuth,
       providerName,
       userEmail: decoded.email
     });
@@ -304,45 +351,19 @@ export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
   };
 
   const sendSignInRequest = async ({
-    headers,
     body,
     embeddedKeyAndNonce,
     configs,
-    loginMethod,
     providerName,
     userEmail,
   }: SendSignInRequestParams): Promise<DydxTurnkeySession | undefined>  => {
-    dispatch({ type: "LOADING", payload: loginMethod });
+    dispatch({ type: "LOADING", payload: LoginMethod.OAuth });
     try {
-      const response = await fetch(`${configs.backendApiUrl}/v4/turnkey/signin`, {
-        method: "POST",
-        headers: headers,
-        body: body,
-      }).then((res) => res.json());
-
-      if (response.errors && Array.isArray(response.errors)) {
-        // Handle API-reported errors
-        const errorMsg = response.errors.map((e: { msg: any; }) => e.msg).join(", ");
-        throw new Error(`Backend Error: ${errorMsg}`);
-      }
-
-      if (loginMethod === LoginMethod.OAuth && providerName !== undefined) {
-        const result = await handleOauthResponse(response, embeddedKeyAndNonce, configs, providerName, userEmail);
-        return Promise.resolve(result);
-      } else if (loginMethod === LoginMethod.Email && userEmail !== undefined) {
-        await handleEmailResponse(response, embeddedKeyAndNonce, configs, "email", userEmail);
-        return Promise.resolve(undefined);
-      }
-      return Promise.resolve(undefined);
-
+      const response = await postTurnkeyRequest<SessionResponse>(configs, "signin", body);
+      const result = await handleSessionResponse(response, embeddedKeyAndNonce.privateKey!, configs, providerName, userEmail);
+      return Promise.resolve(result);
     } catch (error: any) {
-      var signInMethod = "unknown";
-      if (providerName) {
-        signInMethod = providerName;
-      } else if (loginMethod === LoginMethod.Email) {
-        signInMethod = "email";
-      }
-      SharedNativeModule.trackEvent("TurnkeyLoginError", { "signinMethod": signInMethod, "error": error.message });
+      SharedNativeModule.trackEvent("TurnkeyLoginError", { "signinMethod": providerName, "error": error.message });
       console.error("Error during sign-in: ", error, error.message);
       dispatch({ type: "ERROR", payload: error.message });
     } finally {
@@ -350,13 +371,19 @@ export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
     }
   }
 
-  const handleOauthResponse = async (
-    response: any,
-    embeddedKeyAndNonce: EmbeddedKeyAndNonce,
+  /**
+   * Finishes a sign-in from the session the backend returned for it, which is the same whether
+   * the user signed in with OAuth or with an emailed code.
+   *
+   * @param privateKey the private key of the public key the session was issued to
+   */
+  const handleSessionResponse = async (
+    response: SessionResponse,
+    privateKey: string,
     configs: TurnkeyConfigs,
     loginMethod: string,
     userEmail?: string,
-  ): Promise<DydxTurnkeySession | undefined> => {
+  ): Promise<DydxTurnkeySession> => {
     const salt = response.salt;
     if (!salt) {
       const alreadyExists = response.alreadyExists;
@@ -371,7 +398,7 @@ export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
     }
 
     const dydxSession = DydxTurnkeySession.createFromSession(
-      embeddedKeyAndNonce.privateKey!,
+      privateKey,
       session,
       configs
     );
@@ -423,39 +450,6 @@ export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
       dydxAddress
     );
   };
-
-  const handleEmailResponse = async (
-    response: any,
-    embeddedKeyAndNonce: EmbeddedKeyAndNonce,
-    configs: TurnkeyConfigs,
-    loginMethod: string,
-    userEmail: string,
-  ) => {
-    const salt = response.salt;
-    if (!salt) {
-      throw new Error("No salt provided in response");
-    }
-    const organizationId = response.organizationId;
-    if (!organizationId) {
-      throw new Error("No organizationId provided in response");
-    }
-    const userId = response.userId;
-    if (!userId) {
-      throw new Error("No userId provided in response");
-    }
-    const dydxAddress = response.dydxAddress;
-
-    // save data needed after the user clicks the magic link to secure store
-    // so that we retain the info if the app is closed
-    setValueWithKey(STORAGE_KEY.EMAIL_SALT, salt);
-    setValueWithKey(STORAGE_KEY.ORGANIZATION_ID, organizationId);
-    setValueWithKey(STORAGE_KEY.USER_ID, userId);
-    setValueWithKey(STORAGE_KEY.EMAIL, userEmail);
-    if (embeddedKeyAndNonce.privateKey) {
-      setValueWithKey(STORAGE_KEY.PRIVATE_KEY, embeddedKeyAndNonce.privateKey);
-    }
-    setValueWithKey(STORAGE_KEY.DYDX_ADDRESS, dydxAddress);
-  }
 
   const clearError = () => {
     dispatch({ type: "CLEAR_ERROR" });
@@ -519,8 +513,8 @@ export const AuthRelayProvider: React.FC<AuthRelayProviderProps> = ({
     <AuthRelayContext.Provider
       value={{
         state,
-        initOtpLogin,
-        completeOtpAuth,
+        sendEmailOtp,
+        verifyEmailOtp,
         signUpWithPasskey,
         loginWithPasskey,
         loginWithOAuth,

@@ -35,15 +35,6 @@ export const TURNKEY_PARENT_ORG_ID =
 export const RP_ID = process.env.EXPO_PUBLIC_RPID ?? "";
 export const PASSKEY_APP_NAME = process.env.EXPO_PUBLIC_PASSKEY_APP_NAME ?? "";
 
-export class STORAGE_KEY {
-  static EMAIL_SALT = "salt";
-  static ORGANIZATION_ID = "organizationId";
-  static USER_ID = "userId";
-  static EMAIL = "email";
-  static PRIVATE_KEY = "privateKey";
-  static DYDX_ADDRESS = "dydxAddress";
-}
-
 // The Turnstile widget email sign-in uses, the same one as v4-web (VITE_TURNSTILE_SITE_KEY).
 // Site keys are public. While this is empty no bot check runs, and the indexer refuses to send
 // sign-in emails.
