@@ -58,15 +58,6 @@ public class TurnkeyBridgeManager {
         )
     }
 
-    public func emailTokenReceived(token: String) {
-        bridge.enqueueJSCall(
-            "RCTDeviceEventEmitter",
-            method: "emit",
-            args: ["EmailTokenReceived", ["token": token]],
-            completion: nil
-        )
-    }
-
     public func uploadDydxAddress(dydxAddress: String, callback: @escaping (Bool, String?) -> Void) {
         module.callMyJsFunction(functionName: "DydxAddressReceived",
                                 params: ["dydxAddress": dydxAddress]) { result in

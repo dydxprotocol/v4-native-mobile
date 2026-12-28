@@ -90,9 +90,6 @@ private class dydxTurnkeyAuthViewConntroller: ReactNativeHostingController, Turn
 
     func navigate(to request: RoutingRequest?, animated: Bool, completion: RoutingKit.RoutingCompletionBlock?) {
         if request?.path == "/onboard/turnkey" {
-            if let token = request?.params?["token"] as? String {
-                TurnkeyBridgeManager.shared.emailTokenReceived(token: token)
-            }
             completion?(nil, true)
         } else {
             completion?(nil, false)

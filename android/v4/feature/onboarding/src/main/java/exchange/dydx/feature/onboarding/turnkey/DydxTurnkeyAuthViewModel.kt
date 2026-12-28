@@ -1,6 +1,5 @@
 package exchange.dydx.feature.onboarding.turnkey
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,10 +46,7 @@ class DydxTurnkeyAuthViewModel @Inject constructor(
     private val walletAnalytics: WalletAnalytics,
     private val logger: Logging,
     private val tracker: Tracking,
-    savedStateHandle: SavedStateHandle,
 ) : ViewModel(), DydxViewModel, TurnkeyBridgeManagerDelegate {
-
-    private val token: String? = savedStateHandle["token"]
 
     init {
         // Need to wait for the bridge to be initialized before setting the delegate
@@ -59,10 +55,6 @@ class DydxTurnkeyAuthViewModel @Inject constructor(
             .take(1)
             .onEach {
                 turnkeyReactBridge.setBridgeDelegate(this)
-                if (token != null) {
-                    Thread.sleep(1000)
-                    turnkeyReactBridge.emailTokenReceived(token = token)
-                }
             }
             .launchIn(viewModelScope)
     }
